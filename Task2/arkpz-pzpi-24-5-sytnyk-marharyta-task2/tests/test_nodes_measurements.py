@@ -15,7 +15,7 @@ def readings(first_seq: int, count: int, temperature: float = 12.5) -> list[dict
             "soil_moisture_pct": 21.4,
             "air_temperature_c": temperature,
             "air_humidity_pct": 88.0,
-            "leaf_wetness_pct": 0,
+            "leaf_is_wet": True,
         }
         for i in range(count)
     ]
@@ -76,6 +76,7 @@ def test_batch_is_idempotent(client, owner, node):
     assert state["last_seen_at"] is not None
     stored = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
     assert [row["seq_no"] for row in stored] == [4, 3, 2, 1]  # newest first
+    assert all(row["leaf_is_wet"] is True for row in stored)
 
 
 def test_measurements_respect_unit_system(api, client, owner, node):

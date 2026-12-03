@@ -70,7 +70,7 @@ def synthetic_reading(hour: float, dryness: float, rng: random.Random) -> dict:
         ),
         "air_temperature_c": Decimal(f"{temperature:.2f}"),
         "air_humidity_pct": Decimal(f"{humidity:.2f}"),
-        "leaf_wetness_pct": Decimal("100.00" if humidity > 92 else "0.00"),
+        "leaf_is_wet": humidity > 92,
     }
 
 

@@ -46,7 +46,7 @@ class Measurement(Base):
     soil_moisture_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     air_temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     air_humidity_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    leaf_wetness_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    leaf_is_wet: Mapped[bool | None]
     quality_flags: Mapped[int] = mapped_column(SmallInteger, default=QUALITY_OK, nullable=False)
 
 

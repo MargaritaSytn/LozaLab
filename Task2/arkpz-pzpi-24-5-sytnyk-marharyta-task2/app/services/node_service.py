@@ -188,6 +188,6 @@ class MeasurementService:
             air_temperature=temperature_for(row.air_temperature_c, user.unit_system),
             temperature_unit=unit,
             air_humidity_pct=as_float(row.air_humidity_pct),
-            leaf_wetness_pct=as_float(row.leaf_wetness_pct),
+            leaf_is_wet=row.leaf_is_wet,
             quality_flags=row.quality_flags,
         )

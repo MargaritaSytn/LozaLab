@@ -84,7 +84,7 @@ class MeasurementIn(BaseModel):
     soil_moisture_pct: Decimal | None = Field(default=None, ge=0, le=100)
     air_temperature_c: Decimal | None = Field(default=None, ge=-60, le=80)
     air_humidity_pct: Decimal | None = Field(default=None, ge=0, le=100)
-    leaf_wetness_pct: Decimal | None = Field(default=None, ge=0, le=100)
+    leaf_is_wet: bool | None = None
     quality_flags: int = Field(default=0, ge=0, le=7)
 
 
@@ -108,5 +108,5 @@ class MeasurementRead(BaseModel):
     air_temperature: float | None
     temperature_unit: str
     air_humidity_pct: float | None
-    leaf_wetness_pct: float | None
+    leaf_is_wet: bool | None
     quality_flags: int
