@@ -28,7 +28,6 @@ cloud "Постачальник великої\nмовної моделі (ЛР3
 iot --> nginx : HTTPS, JSON\nX-Device-Key
 mobile --> nginx : HTTPS, JSON\nJWT
 web --> nginx : HTTPS, JSON\nJWT
-mobile ..> iot : BLE (GATT)
 nginx --> api : HTTP
 api --> services
 services --> repos

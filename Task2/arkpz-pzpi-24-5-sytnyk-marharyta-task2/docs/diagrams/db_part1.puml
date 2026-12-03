@@ -95,13 +95,13 @@ entity "sensor_nodes" as sensor_nodes {
     longitude : NUMERIC(9, 6)
   * status : VARCHAR(20)
     firmware_version : VARCHAR(20)
-  * measurement_interval_min : SMALLINT
+  * measurement_interval_s : SMALLINT
   * config_version : INTEGER
     calibration : JSONB
+    thresholds : JSONB
     device_key_hash : VARCHAR(64)
     key_issued_at : TIMESTAMPTZ
     last_seen_at : TIMESTAMPTZ
-    last_battery_v : NUMERIC(4, 2)
   * last_seq_no : BIGINT
   * created_at : TIMESTAMPTZ
   * updated_at : TIMESTAMPTZ
@@ -129,10 +129,8 @@ entity "measurements" as measurements {
     soil_moisture_pct : NUMERIC(5, 2)
     air_temperature_c : NUMERIC(5, 2)
     air_humidity_pct : NUMERIC(5, 2)
-    leaf_wetness_pct : NUMERIC(5, 2)
-    battery_v : NUMERIC(4, 2)
+    leaf_is_wet : BOOLEAN
   * quality_flags : SMALLINT
-  * source : VARCHAR(20)
 }
 audit_log }o--o| users
 farm_members }o--|| users

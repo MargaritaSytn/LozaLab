@@ -26,7 +26,6 @@ rectangle "Серверна частина програмної системи �
   usecase "Переглядати перелік перевірок\nта історію їх закриття" as UC5
   usecase "Зафіксувати огляд\n(GPS, нотатки)" as UC6
   usecase "Завантажити фото лози" as UC7
-  usecase "Ретранслювати дані вузла,\nзчитані через BLE" as UC8
   usecase "Розпочати та закрити\nперевірку з результатом" as UC9
   usecase "Керувати ділянками\n(контури GeoJSON)" as UC10
   usecase "Реєструвати вузли,\nзмінювати їх ключі й налаштування" as UC11
@@ -38,16 +37,16 @@ rectangle "Серверна частина програмної системи �
   usecase "Отримати конфігурацію\n(за ключем пристрою)" as UC17
   usecase "Передати пакет вимірювань\n(за ключем пристрою)" as UC18
   usecase "Зареєструватися\n(зі згодою на обробку даних)" as UC1
-  usecase "Увійти, оновити токен,\nвийти" as UC2
+  usecase "Увійти, оновити токен,\nзмінити пароль, вийти" as UC2
 }
 
 UC1 <-- guest
 UC2 <-- guest
+viewer --> UC2
 viewer --> UC3
 viewer --> UC4
 viewer --> UC5
 inspector --> UC6
-inspector --> UC8
 inspector --> UC9
 UC7 .> UC6 : <<extend>>
 agronomist --> UC10

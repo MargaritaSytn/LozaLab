@@ -278,6 +278,75 @@
         ]
       }
     },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the password and revoke all refresh tokens of the user",
+        "operationId": "change_password_api_v1_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "tags": [
@@ -1839,7 +1908,7 @@
         "tags": [
           "nodes"
         ],
-        "summary": "Update a node; interval or calibration changes increase config_version",
+        "summary": "Update a node; interval, calibration or threshold changes increase config_version",
         "operationId": "update_node_api_v1_nodes__node_id__patch",
         "security": [
           {
@@ -2165,14 +2234,8 @@
         "tags": [
           "device"
         ],
-        "summary": "Upload buffered readings (by the node itself or relayed by a phone over BLE)",
-        "description": "A node authenticates with ``X-Device-Key``; a phone relaying BLE data uses a user token.",
+        "summary": "Upload buffered readings of the node (device key authentication)",
         "operationId": "upload_batch_api_v1_nodes__node_id__measurements_batch_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "node_id",
@@ -2363,6 +2426,84 @@
                     "$ref": "#/components/schemas/MeasurementRead"
                   },
                   "title": "Response List Measurements Api V1 Nodes  Node Id  Measurements Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plots/{plot_id}/state": {
+      "get": {
+        "tags": [
+          "plots"
+        ],
+        "summary": "Latest readings and connection state of the nodes on a plot",
+        "operationId": "get_plot_state_api_v1_plots__plot_id__state_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlotState"
                 }
               }
             }
@@ -4693,15 +4834,36 @@
             "maximum": 4095.0,
             "minimum": 0.0,
             "title": "Soil Adc Wet"
+          },
+          "soil_moisture_dry_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Soil Moisture Dry Pct"
+          },
+          "soil_moisture_wet_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Soil Moisture Wet Pct"
+          },
+          "leaf_wet_adc": {
+            "type": "integer",
+            "maximum": 4095.0,
+            "minimum": 0.0,
+            "title": "Leaf Wet Adc"
           }
         },
         "type": "object",
         "required": [
           "soil_adc_dry",
-          "soil_adc_wet"
+          "soil_adc_wet",
+          "soil_moisture_dry_pct",
+          "soil_moisture_wet_pct",
+          "leaf_wet_adc"
         ],
         "title": "Calibration",
-        "description": "Two-point calibration of the capacitive soil moisture sensor."
+        "description": "Two-point soil moisture calibration and the leaf wetness threshold."
       },
       "ErrorBody": {
         "properties": {
@@ -4808,7 +4970,6 @@
           },
           "severity": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Severity"
           },
           "status": {
@@ -5139,8 +5300,7 @@
                 "minimum": -90.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5156,8 +5316,7 @@
                 "minimum": -180.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5173,8 +5332,7 @@
                 "minimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5279,8 +5437,7 @@
           "latitude": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5291,8 +5448,7 @@
           "longitude": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5303,8 +5459,7 @@
           "gps_accuracy_m": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5488,13 +5643,10 @@
           "soil_moisture_pct": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
+                "type": "number"
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5505,13 +5657,10 @@
           "air_temperature_c": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 80.0,
-                "minimum": -60.0
+                "type": "number"
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5522,13 +5671,10 @@
           "air_humidity_pct": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
+                "type": "number"
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5536,39 +5682,16 @@
             ],
             "title": "Air Humidity Pct"
           },
-          "leaf_wetness_pct": {
+          "leaf_is_wet": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Leaf Wetness Pct"
-          },
-          "battery_v": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 5.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Battery V"
+            "title": "Leaf Is Wet"
           },
           "quality_flags": {
             "type": "integer",
@@ -5583,7 +5706,8 @@
           "seq_no",
           "measured_at"
         ],
-        "title": "MeasurementIn"
+        "title": "MeasurementIn",
+        "description": "One reading; sensor values are range-checked during ingestion, not here.\n\nRejecting a faulty value here would reject the whole batch, and the node\nwould re-send it forever."
       },
       "MeasurementRead": {
         "properties": {
@@ -5633,34 +5757,20 @@
             ],
             "title": "Air Humidity Pct"
           },
-          "leaf_wetness_pct": {
+          "leaf_is_wet": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Leaf Wetness Pct"
-          },
-          "battery_v": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Battery V"
+            "title": "Leaf Is Wet"
           },
           "quality_flags": {
             "type": "integer",
             "title": "Quality Flags"
-          },
-          "source": {
-            "$ref": "#/components/schemas/MeasurementSource"
           }
         },
         "type": "object",
@@ -5671,20 +5781,10 @@
           "air_temperature",
           "temperature_unit",
           "air_humidity_pct",
-          "leaf_wetness_pct",
-          "battery_v",
-          "quality_flags",
-          "source"
+          "leaf_is_wet",
+          "quality_flags"
         ],
         "title": "MeasurementRead"
-      },
-      "MeasurementSource": {
-        "type": "string",
-        "enum": [
-          "direct",
-          "ble_relay"
-        ],
-        "title": "MeasurementSource"
       },
       "MemberAdd": {
         "properties": {
@@ -5772,9 +5872,9 @@
             "type": "integer",
             "title": "Config Version"
           },
-          "measurement_interval_min": {
+          "measurement_interval_s": {
             "type": "integer",
-            "title": "Measurement Interval Min"
+            "title": "Measurement Interval S"
           },
           "calibration": {
             "anyOf": [
@@ -5788,6 +5888,18 @@
             ],
             "title": "Calibration"
           },
+          "thresholds": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thresholds"
+          },
           "server_time": {
             "type": "string",
             "format": "date-time",
@@ -5798,8 +5910,9 @@
         "required": [
           "node_id",
           "config_version",
-          "measurement_interval_min",
+          "measurement_interval_s",
           "calibration",
+          "thresholds",
           "server_time"
         ],
         "title": "NodeConfig",
@@ -5840,8 +5953,7 @@
                 "minimum": -90.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5857,8 +5969,7 @@
                 "minimum": -180.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5866,17 +5977,27 @@
             ],
             "title": "Longitude"
           },
-          "measurement_interval_min": {
+          "measurement_interval_s": {
             "type": "integer",
-            "maximum": 240.0,
-            "minimum": 5.0,
-            "title": "Measurement Interval Min",
-            "default": 15
+            "maximum": 3600.0,
+            "minimum": 10.0,
+            "title": "Measurement Interval S",
+            "default": 900
           },
           "calibration": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Calibration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thresholds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeThresholds"
               },
               {
                 "type": "null"
@@ -5949,8 +6070,7 @@
           "latitude": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5961,8 +6081,7 @@
           "longitude": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5984,9 +6103,9 @@
             ],
             "title": "Firmware Version"
           },
-          "measurement_interval_min": {
+          "measurement_interval_s": {
             "type": "integer",
-            "title": "Measurement Interval Min"
+            "title": "Measurement Interval S"
           },
           "config_version": {
             "type": "integer",
@@ -6004,6 +6123,18 @@
             ],
             "title": "Calibration"
           },
+          "thresholds": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thresholds"
+          },
           "last_seen_at": {
             "anyOf": [
               {
@@ -6016,17 +6147,9 @@
             ],
             "title": "Last Seen At"
           },
-          "last_battery_v": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Battery V"
+          "is_online": {
+            "type": "boolean",
+            "title": "Is Online"
           },
           "last_seq_no": {
             "type": "integer",
@@ -6049,15 +6172,65 @@
           "longitude",
           "status",
           "firmware_version",
-          "measurement_interval_min",
+          "measurement_interval_s",
           "config_version",
           "calibration",
+          "thresholds",
           "last_seen_at",
-          "last_battery_v",
+          "is_online",
           "last_seq_no",
           "created_at"
         ],
         "title": "NodeRead"
+      },
+      "NodeState": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Node Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_online": {
+            "type": "boolean",
+            "title": "Is Online"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeasurementRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "name",
+          "is_online",
+          "last_seen_at",
+          "latest"
+        ],
+        "title": "NodeState",
+        "description": "Latest known state of one node."
       },
       "NodeStatus": {
         "type": "string",
@@ -6067,6 +6240,36 @@
           "retired"
         ],
         "title": "NodeStatus"
+      },
+      "NodeThresholds": {
+        "properties": {
+          "frost_c": {
+            "type": "number",
+            "maximum": 80.0,
+            "minimum": -40.0,
+            "title": "Frost C"
+          },
+          "heat_c": {
+            "type": "number",
+            "maximum": 80.0,
+            "minimum": -40.0,
+            "title": "Heat C"
+          },
+          "soil_low_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Soil Low Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frost_c",
+          "heat_c",
+          "soil_low_pct"
+        ],
+        "title": "NodeThresholds",
+        "description": "Local limits; crossing one makes the node send data out of schedule."
       },
       "NodeUpdate": {
         "properties": {
@@ -6103,8 +6306,7 @@
                 "minimum": -90.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6120,8 +6322,7 @@
                 "minimum": -180.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6139,18 +6340,18 @@
               }
             ]
           },
-          "measurement_interval_min": {
+          "measurement_interval_s": {
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 240.0,
-                "minimum": 5.0
+                "maximum": 3600.0,
+                "minimum": 10.0
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Measurement Interval Min"
+            "title": "Measurement Interval S"
           },
           "calibration": {
             "anyOf": [
@@ -6161,10 +6362,42 @@
                 "type": "null"
               }
             ]
+          },
+          "thresholds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeThresholds"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "NodeUpdate"
+      },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange"
       },
       "PhotoRead": {
         "properties": {
@@ -6277,8 +6510,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,6}|(?=[\\d.]{1,9}0*$)\\d{0,6}\\.\\d{0,2}0*$)"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6294,8 +6526,7 @@
                 "minimum": 0.8
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               }
             ],
             "title": "Importance Factor",
@@ -6364,8 +6595,7 @@
           "area_ha": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6386,7 +6616,6 @@
           },
           "importance_factor": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Importance Factor"
           },
           "contour": {
@@ -6404,8 +6633,7 @@
           "centroid_lat": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6416,8 +6644,7 @@
           "centroid_lon": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6453,6 +6680,29 @@
           "updated_at"
         ],
         "title": "PlotRead"
+      },
+      "PlotState": {
+        "properties": {
+          "plot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plot Id"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/NodeState"
+            },
+            "type": "array",
+            "title": "Nodes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plot_id",
+          "nodes"
+        ],
+        "title": "PlotState",
+        "description": "Latest readings of all nodes on a plot."
       },
       "PlotUpdate": {
         "properties": {
@@ -6514,8 +6764,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,6}|(?=[\\d.]{1,9}0*$)\\d{0,6}\\.\\d{0,2}0*$)"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6531,8 +6780,7 @@
                 "minimum": 0.8
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -7206,7 +7454,6 @@
           },
           "priority_score": {
             "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Priority Score"
           },
           "source": {

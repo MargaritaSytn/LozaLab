@@ -26,6 +26,7 @@ docs/             специфікація OpenAPI та вихідні текс�
 ## Запуск у Docker
 
 ```bash
+cp .env.example .env            # замінити VCMS_JWT_SECRET власним значенням
 docker compose up --build
 docker compose exec api python -m scripts.seed_demo   # демонстраційні дані
 ```
