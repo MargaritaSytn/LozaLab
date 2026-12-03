@@ -14,6 +14,7 @@ from app.models.enums import FarmRole, NodeStatus
 from app.repositories.entities import MeasurementRepository, NodeRepository, PlotRepository
 from app.schemas.nodes import BatchResult, MeasurementBatch, MeasurementRead, NodeCreate, NodeUpdate
 from app.services.access import AccessService
+from app.services.measurement_quality import flag_out_of_range
 
 # Changing any of these fields means the node must download a new configuration.
 CONFIG_FIELDS = {"measurement_interval_s", "calibration"}
@@ -138,7 +139,7 @@ class MeasurementService:
             raise AppError("node_retired", status_code=409)
 
         rows = [
-            {**reading.model_dump(), "node_id": node.id}
+            {**flag_out_of_range(reading.model_dump()), "node_id": node.id}
             for reading in sorted(batch.measurements, key=lambda item: item.seq_no)
         ]
         inserted = self.measurements.insert_ignoring_duplicates(rows)

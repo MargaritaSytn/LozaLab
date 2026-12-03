@@ -123,14 +123,52 @@ def test_user_token_cannot_upload_measurements(api, client, owner, farm, node):
     assert client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json() == []
 
 
-def test_batch_without_credentials_and_with_bad_values(client, node):
+def test_batch_without_credentials_is_rejected(client, node):
     url = f"/api/v1/nodes/{node['node']['id']}/measurements:batch"
     assert client.post(url, json={"measurements": readings(1, 1)}).status_code == 401
-    bad = readings(1, 1)
-    bad[0]["air_humidity_pct"] = 150
-    response = client.post(url, json={"measurements": bad}, headers=device(node))
-    assert response.status_code == 422
-    assert response.json()["error"]["details"][0]["field"].endswith("air_humidity_pct")
+
+
+@pytest.mark.parametrize(
+    ("field", "read_field", "value"),
+    [
+        ("air_humidity_pct", "air_humidity_pct", 150),
+        ("air_temperature_c", "air_temperature", -41),
+        ("soil_moisture_pct", "soil_moisture_pct", 1_000_000),
+    ],
+)
+def test_impossible_value_is_flagged_without_losing_the_batch(
+    client, owner, node, field, read_field, value
+):
+    node_id = node["node"]["id"]
+    batch = readings(1, 2)
+    batch[0][field] = value
+    response = client.post(
+        f"/api/v1/nodes/{node_id}/measurements:batch",
+        json={"measurements": batch},
+        headers=device(node),
+    )
+    assert response.status_code == 200 and response.json()["accepted"] == 2
+    good, bad = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
+    assert bad[read_field] is None and bad["quality_flags"] == 1
+    assert good[read_field] is not None and good["quality_flags"] == 0
+
+
+def test_boundary_values_are_kept(client, owner, node):
+    node_id = node["node"]["id"]
+    batch = readings(1, 1, temperature=-40)
+    batch[0].update(soil_moisture_pct=0, air_humidity_pct=100)
+    client.post(
+        f"/api/v1/nodes/{node_id}/measurements:batch",
+        json={"measurements": batch},
+        headers=device(node),
+    )
+    row = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()[0]
+    assert (row["air_temperature"], row["soil_moisture_pct"], row["air_humidity_pct"]) == (
+        -40,
+        0,
+        100,
+    )
+    assert row["quality_flags"] == 0
 
 
 def test_config_change_increments_version_and_key_rotation(client, owner, node):

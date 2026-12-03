@@ -79,11 +79,17 @@ class NodeConfig(BaseModel):
 
 
 class MeasurementIn(BaseModel):
+    """One reading; sensor values are range-checked during ingestion, not here.
+
+    Rejecting a faulty value here would reject the whole batch, and the node
+    would re-send it forever.
+    """
+
     seq_no: int = Field(ge=1, description="Monotonic record number assigned by the node")
     measured_at: AwareDatetime
-    soil_moisture_pct: Decimal | None = Field(default=None, ge=0, le=100)
-    air_temperature_c: Decimal | None = Field(default=None, ge=-60, le=80)
-    air_humidity_pct: Decimal | None = Field(default=None, ge=0, le=100)
+    soil_moisture_pct: Decimal | None = None
+    air_temperature_c: Decimal | None = None
+    air_humidity_pct: Decimal | None = None
     leaf_is_wet: bool | None = None
     quality_flags: int = Field(default=0, ge=0, le=7)
 
