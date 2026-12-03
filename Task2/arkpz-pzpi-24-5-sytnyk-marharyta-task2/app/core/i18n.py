@@ -24,6 +24,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Неправильна електронна адреса або пароль",
         "en": "Incorrect email or password",
     },
+    "wrong_password": {
+        "uk": "Поточний пароль указано неправильно",
+        "en": "The current password is incorrect",
+    },
     "user_inactive": {"uk": "Обліковий запис заблоковано", "en": "The account is disabled"},
     "not_authenticated": {"uk": "Потрібна автентифікація", "en": "Authentication required"},
     "token_invalid": {"uk": "Недійсний або прострочений токен", "en": "Invalid or expired token"},

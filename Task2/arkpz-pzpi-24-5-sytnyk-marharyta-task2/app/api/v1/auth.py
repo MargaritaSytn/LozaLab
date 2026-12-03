@@ -6,6 +6,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.schemas.common import ERROR_RESPONSES
 from app.schemas.users import (
     LoginRequest,
+    PasswordChange,
     RefreshRequest,
     RegisterRequest,
     TokenPair,
@@ -50,6 +51,15 @@ def refresh(data: RefreshRequest, db: DbSession) -> TokenPair:
 )
 def logout(user: CurrentUser, db: DbSession) -> None:
     AuthService(db).logout(user)
+
+
+@router.post(
+    "/auth/change-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Change the password and revoke all refresh tokens of the user",
+)
+def change_password(data: PasswordChange, user: CurrentUser, db: DbSession) -> None:
+    AuthService(db).change_password(user, data)
 
 
 @router.get("/users/me", response_model=UserRead, tags=["users"], summary="Current user profile")

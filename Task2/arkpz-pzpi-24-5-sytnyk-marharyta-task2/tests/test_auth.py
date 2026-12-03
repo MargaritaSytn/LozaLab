@@ -80,6 +80,37 @@ def test_refresh_token_rotation_and_logout(api, client):
     assert after_logout.status_code == 401
 
 
+def test_password_change_ends_sessions(api, client):
+    api.register("f@vineyard.ua")
+    credentials = {"email": "f@vineyard.ua", "password": PASSWORD}
+    tokens = client.post("/api/v1/auth/login", json=credentials).json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    body = {"current_password": PASSWORD, "new_password": "New-Vine-Secret-43"}
+    changed = client.post("/api/v1/auth/change-password", json=body, headers=headers)
+    assert changed.status_code == 204
+
+    old_session = client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert old_session.status_code == 401
+    assert client.post("/api/v1/auth/login", json=credentials).status_code == 401
+    credentials["password"] = "New-Vine-Secret-43"
+    assert client.post("/api/v1/auth/login", json=credentials).status_code == 200
+
+
+def test_password_change_needs_current_password(api, client):
+    headers = api.user("g@vineyard.ua")
+    url = "/api/v1/auth/change-password"
+    wrong = {"current_password": "wrong", "new_password": "New-Vine-Secret-43"}
+    response = client.post(url, json=wrong, headers=headers)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "wrong_password"
+    short = {"current_password": PASSWORD, "new_password": "short"}
+    assert client.post(url, json=short, headers=headers).status_code == 422
+    assert client.post(url, json=wrong).status_code == 401
+    assert api.login("g@vineyard.ua")  # the old password still works
+
+
 def test_health(client):
     response = client.get("/api/v1/health")
     assert response.status_code == 200

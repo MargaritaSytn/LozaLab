@@ -16,7 +16,13 @@ from app.core.security import (
 )
 from app.models import RefreshToken, User
 from app.repositories.entities import RefreshTokenRepository, UserRepository
-from app.schemas.users import LoginRequest, RegisterRequest, TokenPair, UserUpdate
+from app.schemas.users import (
+    LoginRequest,
+    PasswordChange,
+    RegisterRequest,
+    TokenPair,
+    UserUpdate,
+)
 
 
 class AuthService:
@@ -72,6 +78,14 @@ class AuthService:
 
     def logout(self, user: User) -> None:
         """Revoke all refresh tokens of the user."""
+        self.tokens.revoke_all_for_user(user.id, utc_now())
+        self.db.commit()
+
+    def change_password(self, user: User, data: PasswordChange) -> None:
+        """Replace the password and end all sessions, in case the old one was stolen."""
+        if not verify_password(data.current_password, user.password_hash):
+            raise AppError("wrong_password", status_code=422)
+        user.password_hash = hash_password(data.new_password)
         self.tokens.revoke_all_for_user(user.id, utc_now())
         self.db.commit()
 
