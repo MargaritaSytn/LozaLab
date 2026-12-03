@@ -17,7 +17,7 @@ from app.services.access import AccessService
 from app.services.measurement_quality import flag_out_of_range
 
 # Changing any of these fields means the node must download a new configuration.
-CONFIG_FIELDS = {"measurement_interval_s", "calibration"}
+CONFIG_FIELDS = {"measurement_interval_s", "calibration", "thresholds"}
 
 
 def qr_payload_for(node: SensorNode) -> str:

@@ -57,7 +57,8 @@ class SensorNode(TimestampMixin, Base):
         SmallInteger, default=DEFAULT_INTERVAL_S, nullable=False
     )
     config_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    calibration: Mapped[dict[str, Any] | None]  # e.g. {"soil_adc_dry": 3100, "soil_adc_wet": 1250}
+    calibration: Mapped[dict[str, Any] | None]  # see schemas.nodes.Calibration
+    thresholds: Mapped[dict[str, Any] | None]  # see schemas.nodes.NodeThresholds
     device_key_hash: Mapped[str | None] = mapped_column(String(64))
     key_issued_at: Mapped[datetime | None]
     last_seen_at: Mapped[datetime | None]

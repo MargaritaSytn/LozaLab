@@ -77,7 +77,7 @@ def get_node(node_id: uuid.UUID, user: CurrentUser, db: DbSession) -> NodeRead:
     "/nodes/{node_id}",
     response_model=NodeRead,
     tags=["nodes"],
-    summary="Update a node; interval or calibration changes increase config_version",
+    summary="Update a node; interval, calibration or threshold changes increase config_version",
 )
 def update_node(node_id: uuid.UUID, data: NodeUpdate, user: CurrentUser, db: DbSession) -> NodeRead:
     return NodeRead.model_validate(NodeService(db).update_node(user, node_id, data))
@@ -110,6 +110,7 @@ def get_node_config(node: CurrentNode) -> NodeConfig:
         config_version=node.config_version,
         measurement_interval_s=node.measurement_interval_s,
         calibration=node.calibration,
+        thresholds=node.thresholds,
         server_time=utc_now(),
     )
 

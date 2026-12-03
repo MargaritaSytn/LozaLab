@@ -47,6 +47,15 @@ PLOTS = [
     ("SH-03", "Ізмаїльський схил", "Rkatsiteli", 30.3860, 46.1290),
 ]
 
+DEMO_CALIBRATION = {
+    "soil_adc_dry": 3100,
+    "soil_adc_wet": 1250,
+    "soil_moisture_dry_pct": 0,
+    "soil_moisture_wet_pct": 50,
+    "leaf_wet_adc": 2000,
+}
+DEMO_THRESHOLDS = {"frost_c": 1, "heat_c": 35, "soil_low_pct": 18}
+
 
 def rectangle(
     lon: float, lat: float, width: float = 0.0026, height: float = 0.0018
@@ -131,7 +140,8 @@ def seed() -> None:
                 device_key_hash=sha256_hex(device_key),
                 key_issued_at=now,
                 firmware_version="1.0.0",
-                calibration={"soil_adc_dry": 3100, "soil_adc_wet": 1250},
+                calibration=DEMO_CALIBRATION,
+                thresholds=DEMO_THRESHOLDS,
             )
             db.add(node)
             db.flush()

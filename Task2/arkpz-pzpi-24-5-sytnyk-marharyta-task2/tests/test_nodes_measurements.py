@@ -6,6 +6,15 @@ import pytest
 
 START = datetime(2026, 5, 3, 3, 0, tzinfo=UTC)
 
+CALIBRATION = {
+    "soil_adc_dry": 3100,
+    "soil_adc_wet": 1250,
+    "soil_moisture_dry_pct": 0,
+    "soil_moisture_wet_pct": 50,
+    "leaf_wet_adc": 2000,
+}
+THRESHOLDS = {"frost_c": 1, "heat_c": 35, "soil_low_pct": 18}
+
 
 def readings(first_seq: int, count: int, temperature: float = 12.5) -> list[dict]:
     return [
@@ -195,6 +204,29 @@ def test_interval_limits(client, owner, node, interval_s, status):
         headers=owner,
     )
     assert response.status_code == status
+
+
+def test_device_receives_calibration_and_thresholds(client, owner, node):
+    node_id = node["node"]["id"]
+    body = {"calibration": CALIBRATION, "thresholds": THRESHOLDS}
+    assert client.patch(f"/api/v1/nodes/{node_id}", json=body, headers=owner).status_code == 200
+    config = client.get(f"/api/v1/nodes/{node_id}/config", headers=device(node)).json()
+    assert config["calibration"] == CALIBRATION
+    assert config["thresholds"] == THRESHOLDS
+    assert config["config_version"] == 2
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"calibration": {**CALIBRATION, "soil_adc_wet": CALIBRATION["soil_adc_dry"]}},
+        {"calibration": {**CALIBRATION, "soil_moisture_wet_pct": 0}},
+        {"thresholds": {**THRESHOLDS, "frost_c": 40}},
+    ],
+)
+def test_contradictory_node_settings_are_rejected(client, owner, node, body):
+    response = client.patch(f"/api/v1/nodes/{node['node']['id']}", json=body, headers=owner)
+    assert response.status_code == 422
 
 
 def test_serial_number_is_unique(client, owner, farm, node):

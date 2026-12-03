@@ -3,19 +3,48 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.enums import NodeStatus
 from app.models.node import DEFAULT_INTERVAL_S, MAX_INTERVAL_S, MIN_INTERVAL_S
 from app.schemas.common import AwareDatetime, ORMModel
 
+ADC_MAX = 4095  # 12-bit ADC of the ESP32
+
 
 class Calibration(BaseModel):
-    """Two-point calibration of the capacitive soil moisture sensor."""
+    """Two-point soil moisture calibration and the leaf wetness threshold."""
 
-    soil_adc_dry: int = Field(ge=0, le=4095)
-    soil_adc_wet: int = Field(ge=0, le=4095)
+    soil_adc_dry: int = Field(ge=0, le=ADC_MAX)
+    soil_adc_wet: int = Field(ge=0, le=ADC_MAX)
+    soil_moisture_dry_pct: float = Field(ge=0, le=100)
+    soil_moisture_wet_pct: float = Field(ge=0, le=100)
+    leaf_wet_adc: int = Field(ge=0, le=ADC_MAX)
+
+    @model_validator(mode="after")
+    def check_points_differ(self) -> Self:
+        # The firmware divides by the difference of the two ADC points.
+        if self.soil_adc_dry == self.soil_adc_wet:
+            raise ValueError("soil_adc_dry and soil_adc_wet must differ")
+        if self.soil_moisture_dry_pct >= self.soil_moisture_wet_pct:
+            raise ValueError("soil_moisture_dry_pct must be below soil_moisture_wet_pct")
+        return self
+
+
+class NodeThresholds(BaseModel):
+    """Local limits; crossing one makes the node send data out of schedule."""
+
+    frost_c: float = Field(ge=-40, le=80)
+    heat_c: float = Field(ge=-40, le=80)
+    soil_low_pct: float = Field(ge=0, le=100)
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        if self.frost_c >= self.heat_c:
+            raise ValueError("frost_c must be below heat_c")
+        return self
 
 
 class NodeCreate(BaseModel):
@@ -28,6 +57,7 @@ class NodeCreate(BaseModel):
         default=DEFAULT_INTERVAL_S, ge=MIN_INTERVAL_S, le=MAX_INTERVAL_S
     )
     calibration: Calibration | None = None
+    thresholds: NodeThresholds | None = None
 
 
 class NodeUpdate(BaseModel):
@@ -40,6 +70,7 @@ class NodeUpdate(BaseModel):
         default=None, ge=MIN_INTERVAL_S, le=MAX_INTERVAL_S
     )
     calibration: Calibration | None = None
+    thresholds: NodeThresholds | None = None
 
 
 class NodeRead(ORMModel):
@@ -55,6 +86,7 @@ class NodeRead(ORMModel):
     measurement_interval_s: int
     config_version: int
     calibration: dict | None
+    thresholds: dict | None
     last_seen_at: datetime | None
     last_seq_no: int
     created_at: datetime
@@ -75,6 +107,7 @@ class NodeConfig(BaseModel):
     config_version: int
     measurement_interval_s: int
     calibration: dict | None
+    thresholds: dict | None
     server_time: datetime
 
 
