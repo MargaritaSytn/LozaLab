@@ -1,7 +1,7 @@
 """IoT sensor nodes installed on plots."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +22,7 @@ from app.models.enums import NodeStatus, db_enum
 MIN_INTERVAL_S = 10
 MAX_INTERVAL_S = 3600
 DEFAULT_INTERVAL_S = 900
+OFFLINE_AFTER_INTERVALS = 3  # the same limit as in rule R-09
 
 if TYPE_CHECKING:
     from app.models.plot import Plot
@@ -65,3 +66,11 @@ class SensorNode(TimestampMixin, Base):
     last_seq_no: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
     plot: Mapped["Plot | None"] = relationship(back_populates="nodes")
+
+    @property
+    def is_online(self) -> bool:
+        """Whether the node reported recently; a few missed intervals are tolerated."""
+        if self.last_seen_at is None:
+            return False
+        silence = datetime.now(UTC) - self.last_seen_at
+        return silence < timedelta(seconds=self.measurement_interval_s * OFFLINE_AFTER_INTERVALS)

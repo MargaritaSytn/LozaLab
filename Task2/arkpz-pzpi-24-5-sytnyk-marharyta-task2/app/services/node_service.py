@@ -12,7 +12,15 @@ from app.core.units import temperature_for, temperature_unit
 from app.models import Measurement, SensorNode, User
 from app.models.enums import FarmRole, NodeStatus
 from app.repositories.entities import MeasurementRepository, NodeRepository, PlotRepository
-from app.schemas.nodes import BatchResult, MeasurementBatch, MeasurementRead, NodeCreate, NodeUpdate
+from app.schemas.nodes import (
+    BatchResult,
+    MeasurementBatch,
+    MeasurementRead,
+    NodeCreate,
+    NodeState,
+    NodeUpdate,
+    PlotState,
+)
 from app.services.access import AccessService
 from app.services.measurement_quality import flag_out_of_range
 
@@ -123,6 +131,8 @@ class MeasurementService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.measurements = MeasurementRepository(db)
+        self.nodes = NodeRepository(db)
+        self.plots = PlotRepository(db)
         self.access = AccessService(db)
 
     def ingest_batch(self, node: SensorNode, batch: MeasurementBatch) -> BatchResult:
@@ -176,6 +186,33 @@ class MeasurementService:
         )
         unit = temperature_unit(user.unit_system)
         return [self._to_read(row, user, unit) for row in self.db.scalars(query)]
+
+    def plot_state(self, user: User, plot_id: uuid.UUID) -> PlotState:
+        """Latest reading of each node on a plot, in the user's unit system."""
+        plot = self.plots.get(plot_id)
+        if plot is None:
+            raise NotFoundError("plot")
+        self.access.require(user, plot.farm_id, FarmRole.VIEWER)
+        nodes = self.nodes.list(
+            SensorNode.plot_id == plot_id,
+            SensorNode.status != NodeStatus.RETIRED,
+            order_by=[SensorNode.serial_number],
+        )
+        latest = self.measurements.latest_by_node([node.id for node in nodes])
+        unit = temperature_unit(user.unit_system)
+        states = []
+        for node in nodes:
+            reading = latest.get(node.id)
+            states.append(
+                NodeState(
+                    node_id=node.id,
+                    name=node.name,
+                    is_online=node.is_online,
+                    last_seen_at=node.last_seen_at,
+                    latest=self._to_read(reading, user, unit) if reading else None,
+                )
+            )
+        return PlotState(plot_id=plot_id, nodes=states)
 
     @staticmethod
     def _to_read(row: Measurement, user: User, unit: str) -> MeasurementRead:

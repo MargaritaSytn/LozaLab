@@ -88,6 +88,7 @@ class NodeRead(ORMModel):
     calibration: dict | None
     thresholds: dict | None
     last_seen_at: datetime | None
+    is_online: bool
     last_seq_no: int
     created_at: datetime
 
@@ -149,3 +150,20 @@ class MeasurementRead(BaseModel):
     air_humidity_pct: float | None
     leaf_is_wet: bool | None
     quality_flags: int
+
+
+class NodeState(BaseModel):
+    """Latest known state of one node."""
+
+    node_id: uuid.UUID
+    name: str
+    is_online: bool
+    last_seen_at: datetime | None
+    latest: MeasurementRead | None
+
+
+class PlotState(BaseModel):
+    """Latest readings of all nodes on a plot."""
+
+    plot_id: uuid.UUID
+    nodes: list[NodeState]

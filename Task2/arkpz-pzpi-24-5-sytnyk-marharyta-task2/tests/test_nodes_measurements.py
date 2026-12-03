@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.models import SensorNode
+
 START = datetime(2026, 5, 3, 3, 0, tzinfo=UTC)
 
 CALIBRATION = {
@@ -227,6 +229,32 @@ def test_device_receives_calibration_and_thresholds(client, owner, node):
 def test_contradictory_node_settings_are_rejected(client, owner, node, body):
     response = client.patch(f"/api/v1/nodes/{node['node']['id']}", json=body, headers=owner)
     assert response.status_code == 422
+
+
+def test_plot_state_shows_latest_reading(api, client, owner, node):
+    plot_id = node["node"]["plot_id"]
+    url = f"/api/v1/plots/{plot_id}/state"
+    (before,) = client.get(url, headers=owner).json()["nodes"]
+    assert before["is_online"] is False and before["latest"] is None
+
+    client.post(
+        f"/api/v1/nodes/{node['node']['id']}/measurements:batch",
+        json={"measurements": readings(1, 3)},
+        headers=device(node),
+    )
+    (after,) = client.get(url, headers=owner).json()["nodes"]
+    assert after["is_online"] is True and after["latest"]["seq_no"] == 3
+
+    stranger = api.user("stranger@vineyard.ua")
+    assert client.get(url, headers=stranger).status_code == 404
+
+
+def test_node_is_offline_after_three_missed_intervals():
+    now = datetime.now(UTC)
+    node = SensorNode(measurement_interval_s=60, last_seen_at=now - timedelta(seconds=150))
+    assert node.is_online
+    node.last_seen_at = now - timedelta(seconds=181)
+    assert not node.is_online
 
 
 def test_serial_number_is_unique(client, owner, farm, node):

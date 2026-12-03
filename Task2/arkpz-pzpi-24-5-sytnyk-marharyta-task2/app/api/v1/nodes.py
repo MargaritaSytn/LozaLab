@@ -19,6 +19,7 @@ from app.schemas.nodes import (
     NodeCredentials,
     NodeRead,
     NodeUpdate,
+    PlotState,
 )
 from app.services.node_service import MeasurementService, NodeService, qr_payload_for
 
@@ -143,3 +144,13 @@ def list_measurements(
     return MeasurementService(db).list_for_user(
         user, node, time_from, time_to, page.limit, page.offset
     )
+
+
+@router.get(
+    "/plots/{plot_id}/state",
+    response_model=PlotState,
+    tags=["plots"],
+    summary="Latest readings and connection state of the nodes on a plot",
+)
+def get_plot_state(plot_id: uuid.UUID, user: CurrentUser, db: DbSession) -> PlotState:
+    return MeasurementService(db).plot_state(user, plot_id)

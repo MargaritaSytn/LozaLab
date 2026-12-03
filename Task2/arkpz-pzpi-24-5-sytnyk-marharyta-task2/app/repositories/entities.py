@@ -110,6 +110,24 @@ class MeasurementRepository(BaseRepository[Measurement]):
         )
         return list(self.db.scalars(statement))
 
+    def latest_by_node(self, node_ids: Sequence[Any]) -> dict[Any, Measurement]:
+        """Return the newest reading of every given node with a single query."""
+        rank = func.row_number().over(
+            partition_by=Measurement.node_id,
+            order_by=(Measurement.measured_at.desc(), Measurement.seq_no.desc()),
+        )
+        ranked = (
+            select(Measurement.id, rank.label("rank"))
+            .where(Measurement.node_id.in_(node_ids))
+            .subquery()
+        )
+        query = (
+            select(Measurement)
+            .join(ranked, ranked.c.id == Measurement.id)
+            .where(ranked.c.rank == 1)
+        )
+        return {row.node_id: row for row in self.db.scalars(query)}
+
     def query_for_node(
         self, node_id: Any, time_from: datetime | None, time_to: datetime | None
     ) -> Select:
