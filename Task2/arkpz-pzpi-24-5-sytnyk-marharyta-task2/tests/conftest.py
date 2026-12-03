@@ -13,6 +13,7 @@ TEST_DB_URL = os.environ.get(
 )
 # Settings are read once, so the environment must be prepared before importing the app.
 os.environ["VCMS_DATABASE_URL"] = TEST_DB_URL
+os.environ["VCMS_JWT_SECRET"] = "secret-used-only-by-automated-tests"
 os.environ["VCMS_MEDIA_ROOT"] = tempfile.mkdtemp(prefix="vcms-media-")
 
 import pytest  # noqa: E402

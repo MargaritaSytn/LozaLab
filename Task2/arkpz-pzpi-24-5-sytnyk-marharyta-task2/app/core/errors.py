@@ -90,7 +90,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_integrity(request: Request, exc: IntegrityError) -> JSONResponse:
         detail = str(exc.orig).splitlines()[0] if exc.orig else "integrity"
         logger.warning("Integrity error: %s", detail)
-        message = translate("conflict", _locale_of(request), detail=detail)
+        message = translate("conflict", _locale_of(request))
         return JSONResponse(_error_body("conflict", message), status_code=409)
 
     @app.exception_handler(SQLAlchemyError)

@@ -61,7 +61,7 @@ class NodeService:
         """Register a node and issue its device key. The plain key is returned only once."""
         self.access.require(user, farm_id, FarmRole.AGRONOMIST)
         if self.nodes.get_by_serial(data.serial_number) is not None:
-            raise ConflictError("conflict", detail=f"serial_number={data.serial_number}")
+            raise ConflictError("conflict")
         self._check_plot(farm_id, data.plot_id)
         device_key = generate_secret_token()
         values = data.model_dump()

@@ -47,7 +47,7 @@ class ConditionEvent(CreatedAtMixin, Base):
 
     __tablename__ = "condition_events"
     __table_args__ = (
-        CheckConstraint("severity BETWEEN 0 AND 1", name="severity_range"),
+        CheckConstraint("severity BETWEEN 0.5 AND 1", name="severity_range"),
         Index("ix_condition_events_plot_status", "plot_id", "status"),
     )
 

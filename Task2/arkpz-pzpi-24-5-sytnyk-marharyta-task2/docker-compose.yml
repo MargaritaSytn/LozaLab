@@ -15,7 +15,7 @@ services:
     build: .
     environment:
       VCMS_DATABASE_URL: postgresql+psycopg://vcms:vcms@db:5432/vcms
-      VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:-change-me-change-me-change-me-change-me}
+      VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:?set VCMS_JWT_SECRET in .env}
       VCMS_MEDIA_ROOT: /srv/media
     ports:
       - "8000:8000"

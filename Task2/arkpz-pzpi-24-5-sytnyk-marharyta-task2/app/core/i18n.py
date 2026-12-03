@@ -13,8 +13,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     "internal_error": {"uk": "Внутрішня помилка сервера", "en": "Internal server error"},
     "database_error": {"uk": "Помилка роботи з базою даних", "en": "Database error"},
     "conflict": {
-        "uk": "Порушено унікальність даних: {detail}",
-        "en": "Data uniqueness violated: {detail}",
+        "uk": "Запит суперечить наявним даним",
+        "en": "The request conflicts with existing data",
     },
     "email_taken": {
         "uk": "Користувач з такою електронною адресою вже існує",

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://vcms:vcms@localhost:5432/vcms"
 
-    jwt_secret: str = Field(default="dev-only-secret-change-me-32-bytes!", min_length=32)
+    jwt_secret: str = Field(min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_ttl_min: int = 15
     refresh_token_ttl_days: int = 14
