@@ -19,6 +19,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin
 from app.models.enums import NodeStatus, db_enum
 
+MIN_INTERVAL_S = 10
+MAX_INTERVAL_S = 3600
+DEFAULT_INTERVAL_S = 900
+
 if TYPE_CHECKING:
     from app.models.plot import Plot
 
@@ -28,7 +32,10 @@ class SensorNode(TimestampMixin, Base):
 
     __tablename__ = "sensor_nodes"
     __table_args__ = (
-        CheckConstraint("measurement_interval_min BETWEEN 5 AND 240", name="interval_range"),
+        CheckConstraint(
+            f"measurement_interval_s BETWEEN {MIN_INTERVAL_S} AND {MAX_INTERVAL_S}",
+            name="interval_range",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -46,7 +53,9 @@ class SensorNode(TimestampMixin, Base):
         db_enum(NodeStatus, "node_status"), default=NodeStatus.ACTIVE, nullable=False
     )
     firmware_version: Mapped[str | None] = mapped_column(String(20))
-    measurement_interval_min: Mapped[int] = mapped_column(SmallInteger, default=15, nullable=False)
+    measurement_interval_s: Mapped[int] = mapped_column(
+        SmallInteger, default=DEFAULT_INTERVAL_S, nullable=False
+    )
     config_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     calibration: Mapped[dict[str, Any] | None]  # e.g. {"soil_adc_dry": 3100, "soil_adc_wet": 1250}
     device_key_hash: Mapped[str | None] = mapped_column(String(64))

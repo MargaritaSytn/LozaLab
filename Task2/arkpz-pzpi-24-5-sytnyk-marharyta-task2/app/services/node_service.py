@@ -16,7 +16,7 @@ from app.schemas.nodes import BatchResult, MeasurementBatch, MeasurementRead, No
 from app.services.access import AccessService
 
 # Changing any of these fields means the node must download a new configuration.
-CONFIG_FIELDS = {"measurement_interval_min", "calibration"}
+CONFIG_FIELDS = {"measurement_interval_s", "calibration"}
 
 
 def qr_payload_for(node: SensorNode) -> str:

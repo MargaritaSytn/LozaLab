@@ -108,7 +108,7 @@ def get_node_config(node: CurrentNode) -> NodeConfig:
     return NodeConfig(
         node_id=node.id,
         config_version=node.config_version,
-        measurement_interval_min=node.measurement_interval_min,
+        measurement_interval_s=node.measurement_interval_s,
         calibration=node.calibration,
         server_time=utc_now(),
     )

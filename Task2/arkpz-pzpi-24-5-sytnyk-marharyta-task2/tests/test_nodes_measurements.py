@@ -51,7 +51,7 @@ def test_device_reads_its_configuration(client, node):
     node_id = node["node"]["id"]
     config = client.get(f"/api/v1/nodes/{node_id}/config", headers=device(node))
     assert config.status_code == 200
-    assert config.json()["measurement_interval_min"] == 15
+    assert config.json()["measurement_interval_s"] == 900
     wrong = client.get(f"/api/v1/nodes/{node_id}/config", headers={"X-Device-Key": "x" * 43})
     assert wrong.status_code == 401
 
@@ -135,7 +135,7 @@ def test_batch_without_credentials_and_with_bad_values(client, node):
 def test_config_change_increments_version_and_key_rotation(client, owner, node):
     node_id = node["node"]["id"]
     updated = client.patch(
-        f"/api/v1/nodes/{node_id}", json={"measurement_interval_min": 10}, headers=owner
+        f"/api/v1/nodes/{node_id}", json={"measurement_interval_s": 600}, headers=owner
     ).json()
     assert updated["config_version"] == 2
     renamed = client.patch(
@@ -146,6 +146,16 @@ def test_config_change_increments_version_and_key_rotation(client, owner, node):
     rotated = client.post(f"/api/v1/nodes/{node_id}/rotate-key", headers=owner).json()
     assert client.get(f"/api/v1/nodes/{node_id}/config", headers=device(node)).status_code == 401
     assert client.get(f"/api/v1/nodes/{node_id}/config", headers=device(rotated)).status_code == 200
+
+
+@pytest.mark.parametrize(("interval_s", "status"), [(9, 422), (10, 200), (3600, 200), (3601, 422)])
+def test_interval_limits(client, owner, node, interval_s, status):
+    response = client.patch(
+        f"/api/v1/nodes/{node['node']['id']}",
+        json={"measurement_interval_s": interval_s},
+        headers=owner,
+    )
+    assert response.status_code == status
 
 
 def test_serial_number_is_unique(client, owner, farm, node):

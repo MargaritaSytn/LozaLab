@@ -7,6 +7,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from app.models.enums import NodeStatus
+from app.models.node import DEFAULT_INTERVAL_S, MAX_INTERVAL_S, MIN_INTERVAL_S
 from app.schemas.common import AwareDatetime, ORMModel
 
 
@@ -23,7 +24,9 @@ class NodeCreate(BaseModel):
     plot_id: uuid.UUID | None = None
     latitude: Decimal | None = Field(default=None, ge=-90, le=90)
     longitude: Decimal | None = Field(default=None, ge=-180, le=180)
-    measurement_interval_min: int = Field(default=15, ge=5, le=240)
+    measurement_interval_s: int = Field(
+        default=DEFAULT_INTERVAL_S, ge=MIN_INTERVAL_S, le=MAX_INTERVAL_S
+    )
     calibration: Calibration | None = None
 
 
@@ -33,7 +36,9 @@ class NodeUpdate(BaseModel):
     latitude: Decimal | None = Field(default=None, ge=-90, le=90)
     longitude: Decimal | None = Field(default=None, ge=-180, le=180)
     status: NodeStatus | None = None
-    measurement_interval_min: int | None = Field(default=None, ge=5, le=240)
+    measurement_interval_s: int | None = Field(
+        default=None, ge=MIN_INTERVAL_S, le=MAX_INTERVAL_S
+    )
     calibration: Calibration | None = None
 
 
@@ -47,7 +52,7 @@ class NodeRead(ORMModel):
     longitude: Decimal | None
     status: NodeStatus
     firmware_version: str | None
-    measurement_interval_min: int
+    measurement_interval_s: int
     config_version: int
     calibration: dict | None
     last_seen_at: datetime | None
@@ -68,7 +73,7 @@ class NodeConfig(BaseModel):
 
     node_id: uuid.UUID
     config_version: int
-    measurement_interval_min: int
+    measurement_interval_s: int
     calibration: dict | None
     server_time: datetime
 
