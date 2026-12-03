@@ -1,0 +1,42 @@
+"""Application settings.
+
+All values can be overridden with environment variables prefixed with ``VCMS_``
+(for example ``VCMS_DATABASE_URL``) or with a ``.env`` file in the project root.
+"""
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed configuration of the server part."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="VCMS_", extra="ignore")
+
+    app_name: str = "Vineyard Condition Monitoring System"
+    api_prefix: str = "/api/v1"
+    database_url: str = "postgresql+psycopg://vcms:vcms@localhost:5432/vcms"
+
+    jwt_secret: str = Field(default="dev-only-secret-change-me-32-bytes!", min_length=32)
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_min: int = 15
+    refresh_token_ttl_days: int = 14
+
+    media_root: str = "./media"
+    max_photo_size_mb: int = 10
+    allowed_photo_types: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
+
+    max_batch_size: int = 100
+    default_page_size: int = 50
+    max_page_size: int = 500
+
+    default_locale: str = "uk"
+    supported_locales: tuple[str, ...] = ("uk", "en")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached settings instance (one per process)."""
+    return Settings()

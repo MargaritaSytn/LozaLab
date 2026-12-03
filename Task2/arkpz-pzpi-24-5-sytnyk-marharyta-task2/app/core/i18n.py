@@ -1,0 +1,138 @@
+"""Localization of server messages (Ukrainian and English).
+
+The locale of a request is negotiated from the ``Accept-Language`` header.
+Messages are referenced by stable codes, so clients can rely on the code
+and show the localized text to the user.
+"""
+
+from app.core.config import get_settings
+
+MESSAGES: dict[str, dict[str, str]] = {
+    "not_found": {"uk": "Об'єкт «{entity}» не знайдено", "en": "{entity} not found"},
+    "validation_error": {"uk": "Некоректні вхідні дані", "en": "Invalid input data"},
+    "internal_error": {"uk": "Внутрішня помилка сервера", "en": "Internal server error"},
+    "database_error": {"uk": "Помилка роботи з базою даних", "en": "Database error"},
+    "conflict": {
+        "uk": "Порушено унікальність даних: {detail}",
+        "en": "Data uniqueness violated: {detail}",
+    },
+    "email_taken": {
+        "uk": "Користувач з такою електронною адресою вже існує",
+        "en": "A user with this email already exists",
+    },
+    "invalid_credentials": {
+        "uk": "Неправильна електронна адреса або пароль",
+        "en": "Incorrect email or password",
+    },
+    "user_inactive": {"uk": "Обліковий запис заблоковано", "en": "The account is disabled"},
+    "not_authenticated": {"uk": "Потрібна автентифікація", "en": "Authentication required"},
+    "token_invalid": {"uk": "Недійсний або прострочений токен", "en": "Invalid or expired token"},
+    "device_key_invalid": {"uk": "Недійсний ключ пристрою", "en": "Invalid device key"},
+    "forbidden": {"uk": "Недостатньо прав для виконання дії", "en": "Insufficient permissions"},
+    "consent_required": {
+        "uk": "Потрібна згода на обробку персональних даних",
+        "en": "Consent to personal data processing is required",
+    },
+    "already_member": {
+        "uk": "Користувач уже є учасником господарства",
+        "en": "The user is already a farm member",
+    },
+    "last_owner": {
+        "uk": "Не можна видалити або понизити останнього власника господарства",
+        "en": "The last farm owner cannot be removed or demoted",
+    },
+    "plot_other_farm": {
+        "uk": "Ділянка належить іншому господарству",
+        "en": "The plot belongs to another farm",
+    },
+    "node_other_farm": {
+        "uk": "Вузол належить іншому господарству",
+        "en": "The node belongs to another farm",
+    },
+    "task_other_farm": {
+        "uk": "Завдання належить іншому господарству",
+        "en": "The task belongs to another farm",
+    },
+    "batch_too_large": {
+        "uk": "Пакет перевищує {max} записів",
+        "en": "The batch exceeds {max} records",
+    },
+    "node_retired": {"uk": "Вузол виведено з експлуатації", "en": "The node is retired"},
+    "invalid_transition": {
+        "uk": "Перехід зі статусу «{src}» у «{dst}» не дозволено",
+        "en": "Transition from '{src}' to '{dst}' is not allowed",
+    },
+    "result_required": {
+        "uk": "Для закриття перевірки потрібно вказати результат",
+        "en": "A result is required to close the inspection task",
+    },
+    "photo_type": {
+        "uk": "Непідтримуваний тип файлу: {type}",
+        "en": "Unsupported file type: {type}",
+    },
+    "photo_size": {"uk": "Розмір файлу перевищує {max} МБ", "en": "The file exceeds {max} MB"},
+    "assignee_invalid": {
+        "uk": "Виконавцем може бути лише учасник господарства з роллю оглядача або вищою",
+        "en": "The assignee must be a farm member with the inspector role or higher",
+    },
+    "duplicate_task_in_route": {
+        "uk": "Завдання повторюється в маршруті",
+        "en": "A task appears twice in the route",
+    },
+}
+
+ENTITY_NAMES: dict[str, dict[str, str]] = {
+    "user": {"uk": "Користувач", "en": "User"},
+    "farm": {"uk": "Господарство", "en": "Farm"},
+    "member": {"uk": "Учасник господарства", "en": "Farm member"},
+    "plot": {"uk": "Ділянка", "en": "Plot"},
+    "node": {"uk": "Сенсорний вузол", "en": "Sensor node"},
+    "rule": {"uk": "Правило", "en": "Rule"},
+    "event": {"uk": "Подія", "en": "Event"},
+    "task": {"uk": "Завдання перевірки", "en": "Inspection task"},
+    "inspection": {"uk": "Огляд", "en": "Inspection"},
+    "photo": {"uk": "Фотографія", "en": "Photo"},
+    "route": {"uk": "Обхід", "en": "Route"},
+}
+
+
+def negotiate_locale(accept_language: str | None) -> str:
+    """Pick the best supported locale from an ``Accept-Language`` header.
+
+    The header is parsed with quality factors, e.g. ``en-US,en;q=0.9,uk;q=0.8``.
+    """
+    settings = get_settings()
+    if not accept_language:
+        return settings.default_locale
+    candidates: list[tuple[float, str]] = []
+    for part in accept_language.split(","):
+        pieces = part.strip().split(";")
+        tag = pieces[0].strip().lower()
+        quality = 1.0
+        for param in pieces[1:]:
+            name, _, value = param.strip().partition("=")
+            if name == "q":
+                try:
+                    quality = float(value)
+                except ValueError:
+                    quality = 0.0
+        primary = tag.split("-")[0]
+        if primary in settings.supported_locales:
+            candidates.append((quality, primary))
+    if not candidates:
+        return settings.default_locale
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
+def translate(code: str, locale: str, **params: object) -> str:
+    """Return the localized message for ``code`` with parameters substituted."""
+    template = MESSAGES.get(code, MESSAGES["internal_error"])
+    text = template.get(locale) or template["en"]
+    if "entity" in params:
+        entity_key = str(params["entity"])
+        params["entity"] = ENTITY_NAMES.get(entity_key, {}).get(locale, entity_key)
+    try:
+        return text.format(**params)
+    except (KeyError, IndexError):
+        return text

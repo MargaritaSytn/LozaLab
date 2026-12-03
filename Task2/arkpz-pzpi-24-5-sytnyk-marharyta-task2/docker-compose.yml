@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: vcms
+      POSTGRES_PASSWORD: vcms
+      POSTGRES_DB: vcms
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vcms"]
+      interval: 5s
+      retries: 10
+  api:
+    build: .
+    environment:
+      VCMS_DATABASE_URL: postgresql+psycopg://vcms:vcms@db:5432/vcms
+      VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:-change-me-change-me-change-me-change-me}
+      VCMS_MEDIA_ROOT: /srv/media
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/srv/media
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:
+  media:

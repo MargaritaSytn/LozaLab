@@ -1,0 +1,159 @@
+"""Sensor nodes, device authentication and idempotent measurement ingestion."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+START = datetime(2026, 5, 3, 3, 0, tzinfo=UTC)
+
+
+def readings(first_seq: int, count: int, temperature: float = 12.5) -> list[dict]:
+    return [
+        {
+            "seq_no": first_seq + i,
+            "measured_at": (START + timedelta(minutes=15 * (first_seq + i - 1))).isoformat(),
+            "soil_moisture_pct": 21.4,
+            "air_temperature_c": temperature,
+            "air_humidity_pct": 88.0,
+            "leaf_wetness_pct": 0,
+            "battery_v": 3.92,
+        }
+        for i in range(count)
+    ]
+
+
+@pytest.fixture
+def node(api, client, owner, farm):
+    plot = api.plot(owner, farm["id"])
+    body = {
+        "serial_number": "VN-0001",
+        "name": "Вузол 1",
+        "plot_id": plot["id"],
+        "latitude": 46.13,
+        "longitude": 30.38,
+    }
+    response = client.post(f"/api/v1/farms/{farm['id']}/nodes", json=body, headers=owner)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def device(node: dict) -> dict[str, str]:
+    return {"X-Device-Key": node["device_key"]}
+
+
+def test_registration_returns_key_once_and_qr(client, owner, node):
+    assert len(node["device_key"]) >= 40
+    assert node["qr_payload"] == f"VCMS:NODE:VN-0001:{node['node']['id']}"
+    stored = client.get(f"/api/v1/nodes/{node['node']['id']}", headers=owner).json()
+    assert "device_key" not in stored and "device_key_hash" not in stored
+
+
+def test_device_reads_its_configuration(client, node):
+    node_id = node["node"]["id"]
+    config = client.get(f"/api/v1/nodes/{node_id}/config", headers=device(node))
+    assert config.status_code == 200
+    assert config.json()["measurement_interval_min"] == 15
+    wrong = client.get(f"/api/v1/nodes/{node_id}/config", headers={"X-Device-Key": "x" * 43})
+    assert wrong.status_code == 401
+
+
+def test_batch_is_idempotent(client, owner, node):
+    node_id = node["node"]["id"]
+    url = f"/api/v1/nodes/{node_id}/measurements:batch"
+    first = client.post(
+        url,
+        json={"firmware_version": "1.0.3", "measurements": readings(1, 3)},
+        headers=device(node),
+    )
+    assert first.status_code == 200, first.text
+    assert first.json() == {"accepted": 3, "duplicates": 0, "last_seq_no": 3}
+
+    # The node did not receive the response and sends an overlapping batch again.
+    second = client.post(url, json={"measurements": readings(2, 3)}, headers=device(node))
+    assert second.json() == {"accepted": 1, "duplicates": 2, "last_seq_no": 4}
+
+    state = client.get(f"/api/v1/nodes/{node_id}", headers=owner).json()
+    assert state["last_seq_no"] == 4 and state["firmware_version"] == "1.0.3"
+    assert state["last_battery_v"] == "3.92" and state["last_seen_at"] is not None
+    stored = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
+    assert [row["seq_no"] for row in stored] == [4, 3, 2, 1]  # newest first
+
+
+def test_measurements_respect_unit_system(api, client, owner, node):
+    node_id = node["node"]["id"]
+    client.post(
+        f"/api/v1/nodes/{node_id}/measurements:batch",
+        json={"measurements": readings(1, 1, temperature=25.0)},
+        headers=device(node),
+    )
+    metric = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()[0]
+    assert metric["air_temperature"] == 25.0 and metric["temperature_unit"] == "°C"
+
+    client.patch("/api/v1/users/me", json={"unit_system": "imperial"}, headers=owner)
+    imperial = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()[0]
+    assert imperial["air_temperature"] == 77.0 and imperial["temperature_unit"] == "°F"
+
+
+def test_time_filter_uses_utc(client, owner, node):
+    node_id = node["node"]["id"]
+    client.post(
+        f"/api/v1/nodes/{node_id}/measurements:batch",
+        json={"measurements": readings(1, 4)},
+        headers=device(node),
+    )
+    # 06:30 in Kyiv (UTC+3 in May) is 03:30 UTC: readings at 03:30 and 03:45 remain.
+    response = client.get(
+        f"/api/v1/nodes/{node_id}/measurements",
+        params={"from": "2026-05-03T06:30:00+03:00"},
+        headers=owner,
+    )
+    assert [row["seq_no"] for row in response.json()] == [4, 3]
+
+
+def test_ble_relay_by_inspector(api, client, owner, farm, node):
+    inspector = api.user("inspector@vineyard.ua")
+    api.add_member(owner, farm["id"], "inspector@vineyard.ua", "inspector")
+    node_id = node["node"]["id"]
+    response = client.post(
+        f"/api/v1/nodes/{node_id}/measurements:batch",
+        json={"measurements": readings(1, 2)},
+        headers=inspector,
+    )
+    assert response.status_code == 200 and response.json()["accepted"] == 2
+    rows = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
+    assert {row["source"] for row in rows} == {"ble_relay"}
+
+
+def test_batch_without_credentials_and_with_bad_values(client, node):
+    url = f"/api/v1/nodes/{node['node']['id']}/measurements:batch"
+    assert client.post(url, json={"measurements": readings(1, 1)}).status_code == 401
+    bad = readings(1, 1)
+    bad[0]["air_humidity_pct"] = 150
+    response = client.post(url, json={"measurements": bad}, headers=device(node))
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"].endswith("air_humidity_pct")
+
+
+def test_config_change_increments_version_and_key_rotation(client, owner, node):
+    node_id = node["node"]["id"]
+    updated = client.patch(
+        f"/api/v1/nodes/{node_id}", json={"measurement_interval_min": 10}, headers=owner
+    ).json()
+    assert updated["config_version"] == 2
+    renamed = client.patch(
+        f"/api/v1/nodes/{node_id}", json={"name": "Вузол біля лісосмуги"}, headers=owner
+    ).json()
+    assert renamed["config_version"] == 2  # renaming does not change the device configuration
+
+    rotated = client.post(f"/api/v1/nodes/{node_id}/rotate-key", headers=owner).json()
+    assert client.get(f"/api/v1/nodes/{node_id}/config", headers=device(node)).status_code == 401
+    assert client.get(f"/api/v1/nodes/{node_id}/config", headers=device(rotated)).status_code == 200
+
+
+def test_serial_number_is_unique(client, owner, farm, node):
+    response = client.post(
+        f"/api/v1/farms/{farm['id']}/nodes",
+        json={"serial_number": "VN-0001", "name": "Копія"},
+        headers=owner,
+    )
+    assert response.status_code == 409

@@ -1,0 +1,196 @@
+@startuml
+skinparam dpi 170
+skinparam linetype ortho
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam nodesep 40
+skinparam ranksep 50
+hide circle
+hide empty members
+left to right direction
+skinparam entity<<ext>> {
+  BackgroundColor #FFFFFF
+  BorderStyle dashed
+}
+entity "farms" as farms <<ext>> {
+  * id : UUID <<PK>>
+  ..
+  (див. рис. Б.4)
+}
+entity "users" as users <<ext>> {
+  * id : UUID <<PK>>
+  ..
+  (див. рис. Б.4)
+}
+entity "inspection_routes" as inspection_routes {
+  * id : UUID <<PK>>
+  --
+  * farm_id : UUID <<FK>>
+  * name : VARCHAR(150)
+  * planned_date : DATE
+    assignee_id : UUID <<FK>>
+  * status : VARCHAR(20)
+    created_by : UUID <<FK>>
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+entity "plots" as plots <<ext>> {
+  * id : UUID <<PK>>
+  ..
+  (див. рис. Б.4)
+}
+entity "inspection_tasks" as inspection_tasks {
+  * id : BIGINT <<PK>>
+  --
+  * farm_id : UUID <<FK>>
+  * plot_id : UUID <<FK>>
+  * title : VARCHAR(200)
+    description : TEXT
+  * status : VARCHAR(20)
+  * priority_level : VARCHAR(20)
+  * priority_score : NUMERIC(5, 2)
+  * source : VARCHAR(20)
+    due_at : TIMESTAMPTZ
+    assignee_id : UUID <<FK>>
+    result : VARCHAR(20)
+    result_comment : TEXT
+    created_by : UUID <<FK>>
+    closed_by : UUID <<FK>>
+    closed_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+entity "rules" as rules {
+  * id : UUID <<PK>>
+  --
+  * farm_id : UUID <<FK>>
+    plot_id : UUID <<FK>>
+  * code : VARCHAR(10)
+  * name_uk : VARCHAR(150)
+  * name_en : VARCHAR(150)
+    metric : VARCHAR(20)
+  * params : JSONB
+  * weight : SMALLINT
+  * is_enabled : BOOLEAN
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+entity "sensor_nodes" as sensor_nodes <<ext>> {
+  * id : UUID <<PK>>
+  ..
+  (див. рис. Б.4)
+}
+entity "summaries" as summaries {
+  * id : UUID <<PK>>
+  --
+  * farm_id : UUID <<FK>>
+    plot_id : UUID <<FK>>
+  * period_start : TIMESTAMPTZ
+  * period_end : TIMESTAMPTZ
+  * locale : VARCHAR(5)
+  * status : VARCHAR(20)
+    content : JSONB
+    model_name : VARCHAR(100)
+    prompt_version : VARCHAR(20)
+    input_tokens : INTEGER
+    output_tokens : INTEGER
+    requested_by : UUID <<FK>>
+  * created_at : TIMESTAMPTZ
+}
+entity "condition_events" as condition_events {
+  * id : BIGINT <<PK>>
+  --
+  * farm_id : UUID <<FK>>
+  * plot_id : UUID <<FK>>
+    node_id : UUID <<FK>>
+    rule_id : UUID <<FK>>
+  * started_at : TIMESTAMPTZ
+    ended_at : TIMESTAMPTZ
+  * severity : NUMERIC(3, 2)
+  * status : VARCHAR(20)
+    details : JSONB
+  * created_at : TIMESTAMPTZ
+}
+entity "inspections" as inspections {
+  * id : BIGINT <<PK>>
+  --
+  * client_uuid : UUID <<UQ>>
+  * farm_id : UUID <<FK>>
+  * plot_id : UUID <<FK>>
+    node_id : UUID <<FK>>
+    task_id : BIGINT <<FK>>
+    author_id : UUID <<FK>>
+  * observed_at : TIMESTAMPTZ
+    latitude : NUMERIC(9, 6)
+    longitude : NUMERIC(9, 6)
+    gps_accuracy_m : NUMERIC(6, 1)
+    phenological_stage : VARCHAR(50)
+    notes : TEXT
+  * synced_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+entity "route_stops" as route_stops {
+  * route_id : UUID <<PK>> <<FK>>
+  * task_id : BIGINT <<PK>> <<FK>>
+  --
+  * stop_order : SMALLINT
+}
+entity "task_status_history" as task_status_history {
+  * id : BIGINT <<PK>>
+  --
+  * task_id : BIGINT <<FK>>
+    from_status : VARCHAR(20)
+  * to_status : VARCHAR(20)
+    changed_by : UUID <<FK>>
+  * changed_at : TIMESTAMPTZ
+    comment : TEXT
+}
+entity "photos" as photos {
+  * id : UUID <<PK>>
+  --
+  * inspection_id : BIGINT <<FK>>
+  * storage_key : VARCHAR(255) <<UQ>>
+    original_name : VARCHAR(255)
+  * content_type : VARCHAR(50)
+  * size_bytes : INTEGER
+  * sha256 : CHAR(64)
+    taken_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+entity "task_events" as task_events {
+  * task_id : BIGINT <<PK>> <<FK>>
+  * event_id : BIGINT <<PK>> <<FK>>
+  --
+}
+inspection_routes }o--o| users
+inspection_routes }o--o| users
+inspection_routes }o--|| farms
+inspection_tasks }o--|| farms
+inspection_tasks }o--o| users
+inspection_tasks }o--|| plots
+inspection_tasks }o--o| users
+inspection_tasks }o--o| users
+rules }o--o| plots
+rules }o--|| farms
+summaries }o--o| users
+summaries }o--o| plots
+summaries }o--|| farms
+condition_events }o--o| rules
+condition_events }o--o| sensor_nodes
+condition_events }o--|| plots
+condition_events }o--|| farms
+inspections }o--o| sensor_nodes
+inspections }o--|| plots
+inspections }o--o| users
+inspections }o--|| farms
+inspections }o--o| inspection_tasks
+route_stops }o--|| inspection_tasks
+route_stops }o--|| inspection_routes
+task_status_history }o--o| users
+task_status_history }o--|| inspection_tasks
+photos }o--|| inspections
+task_events }o--|| condition_events
+task_events }o--|| inspection_tasks
+@enduml

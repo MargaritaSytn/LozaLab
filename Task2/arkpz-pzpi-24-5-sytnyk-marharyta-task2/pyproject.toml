@@ -1,0 +1,25 @@
+[project]
+name = "vineyard-monitoring-server"
+version = "1.0.0"
+description = "Server part of the Vineyard Condition Monitoring System"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "C4", "RET"]
+ignore = ["B008"]  # FastAPI dependencies are declared in default arguments
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/i18n.py" = ["E501"]  # one localized message per line is easier to translate

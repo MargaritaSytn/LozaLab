@@ -1,0 +1,62 @@
+@startuml
+skinparam dpi 170
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam packageStyle rectangle
+left to right direction
+
+actor "Гість" as guest
+actor "Спостерігач" as viewer
+actor "Польовий оглядач" as inspector
+actor "Агроном" as agronomist
+actor "Власник\nгосподарства" as owner
+actor "Адміністратор\nсистеми" as admin
+actor "Сенсорний вузол\n(IoT-клієнт)" as node
+
+inspector -|> viewer
+agronomist -|> inspector
+owner -|> agronomist
+admin -|> owner
+
+rectangle "Серверна частина програмної системи для моніторингу стану виноградників" {
+  usecase "Змінити мову, часовий пояс,\nсистему одиниць" as UC3
+  usecase "Переглядати ділянки, вузли,\nвимірювання, події" as UC4
+  usecase "Переглядати перелік перевірок\nта історію їх закриття" as UC5
+  usecase "Зафіксувати огляд\n(GPS, нотатки)" as UC6
+  usecase "Завантажити фото лози" as UC7
+  usecase "Ретранслювати дані вузла,\nзчитані через BLE" as UC8
+  usecase "Розпочати та закрити\nперевірку з результатом" as UC9
+  usecase "Керувати ділянками\n(контури GeoJSON)" as UC10
+  usecase "Реєструвати вузли,\nзмінювати їх ключі й налаштування" as UC11
+  usecase "Налаштовувати правила\nвиявлення незвичних умов" as UC12
+  usecase "Створювати, планувати\nта скасовувати перевірки" as UC13
+  usecase "Планувати обходи" as UC14
+  usecase "Керувати господарством\nта учасниками з ролями" as UC15
+  usecase "Керувати користувачами,\nрезервні копії, експорт/імпорт,\nсертифікати (ЛР3)" as UC16
+  usecase "Отримати конфігурацію\n(за ключем пристрою)" as UC17
+  usecase "Передати пакет вимірювань\n(за ключем пристрою)" as UC18
+  usecase "Зареєструватися\n(зі згодою на обробку даних)" as UC1
+  usecase "Увійти, оновити токен,\nвийти" as UC2
+}
+
+UC1 <-- guest
+UC2 <-- guest
+viewer --> UC3
+viewer --> UC4
+viewer --> UC5
+inspector --> UC6
+inspector --> UC8
+inspector --> UC9
+UC7 .> UC6 : <<extend>>
+agronomist --> UC10
+agronomist --> UC11
+agronomist --> UC12
+agronomist --> UC13
+agronomist --> UC14
+owner --> UC15
+admin --> UC16
+UC18 <-- node
+UC17 <-- node
+@enduml
