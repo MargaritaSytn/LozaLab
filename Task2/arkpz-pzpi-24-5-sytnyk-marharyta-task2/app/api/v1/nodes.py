@@ -3,20 +3,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 
-from app.api.deps import (
-    BearerCredentials,
-    CurrentUser,
-    DbSession,
-    Page,
-    get_current_user,
-    set_total,
-)
+from app.api.deps import CurrentUser, DbSession, Page, set_total
 from app.core.errors import AuthError
 from app.core.security import utc_now
 from app.models import SensorNode
-from app.models.enums import FarmRole, MeasurementSource
 from app.schemas.common import ERROR_RESPONSES, AwareDatetime
 from app.schemas.nodes import (
     BatchResult,
@@ -28,13 +20,24 @@ from app.schemas.nodes import (
     NodeRead,
     NodeUpdate,
 )
-from app.services.access import AccessService
 from app.services.node_service import MeasurementService, NodeService, qr_payload_for
 
 router = APIRouter(responses=ERROR_RESPONSES)
 DeviceKey = Annotated[
     str | None, Header(alias="X-Device-Key", description="Secret key of the sensor node")
 ]
+
+
+def _authenticated_node(
+    node_id: uuid.UUID, db: DbSession, device_key: DeviceKey = None
+) -> SensorNode:
+    """Resolve the calling node from its path id and the ``X-Device-Key`` header."""
+    if not device_key:
+        raise AuthError("device_key_invalid")
+    return NodeService(db).authenticate_device(node_id, device_key)
+
+
+CurrentNode = Annotated[SensorNode, Depends(_authenticated_node)]
 
 
 def _credentials(node: SensorNode, device_key: str) -> NodeCredentials:
@@ -101,10 +104,7 @@ def rotate_key(node_id: uuid.UUID, user: CurrentUser, db: DbSession) -> NodeCred
     tags=["device"],
     summary="Configuration for the node firmware (device key authentication)",
 )
-def get_node_config(node_id: uuid.UUID, db: DbSession, device_key: DeviceKey = None) -> NodeConfig:
-    if not device_key:
-        raise AuthError("device_key_invalid")
-    node = NodeService(db).authenticate_device(node_id, device_key)
+def get_node_config(node: CurrentNode) -> NodeConfig:
     return NodeConfig(
         node_id=node.id,
         config_version=node.config_version,
@@ -118,27 +118,10 @@ def get_node_config(node_id: uuid.UUID, db: DbSession, device_key: DeviceKey = N
     "/nodes/{node_id}/measurements:batch",
     response_model=BatchResult,
     tags=["device"],
-    summary="Upload buffered readings (by the node itself or relayed by a phone over BLE)",
+    summary="Upload buffered readings of the node (device key authentication)",
 )
-def upload_batch(
-    node_id: uuid.UUID,
-    batch: MeasurementBatch,
-    db: DbSession,
-    credentials: BearerCredentials,
-    device_key: DeviceKey = None,
-) -> BatchResult:
-    """A node authenticates with ``X-Device-Key``; a phone relaying BLE data uses a user token."""
-    if device_key:
-        node = NodeService(db).authenticate_device(node_id, device_key)
-        source = MeasurementSource.DIRECT
-    elif credentials is not None:
-        user = get_current_user(credentials, db)
-        node = NodeService(db).get_node(user, node_id)
-        AccessService(db).require(user, node.farm_id, FarmRole.INSPECTOR)
-        source = MeasurementSource.BLE_RELAY
-    else:
-        raise AuthError("not_authenticated")
-    return MeasurementService(db).ingest_batch(node, batch, source)
+def upload_batch(batch: MeasurementBatch, node: CurrentNode, db: DbSession) -> BatchResult:
+    return MeasurementService(db).ingest_batch(node, batch)
 
 
 @router.get(

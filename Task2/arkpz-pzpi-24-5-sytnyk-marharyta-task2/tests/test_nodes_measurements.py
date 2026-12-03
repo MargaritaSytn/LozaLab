@@ -16,7 +16,6 @@ def readings(first_seq: int, count: int, temperature: float = 12.5) -> list[dict
             "air_temperature_c": temperature,
             "air_humidity_pct": 88.0,
             "leaf_wetness_pct": 0,
-            "battery_v": 3.92,
         }
         for i in range(count)
     ]
@@ -74,7 +73,7 @@ def test_batch_is_idempotent(client, owner, node):
 
     state = client.get(f"/api/v1/nodes/{node_id}", headers=owner).json()
     assert state["last_seq_no"] == 4 and state["firmware_version"] == "1.0.3"
-    assert state["last_battery_v"] == "3.92" and state["last_seen_at"] is not None
+    assert state["last_seen_at"] is not None
     stored = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
     assert [row["seq_no"] for row in stored] == [4, 3, 2, 1]  # newest first
 
@@ -110,7 +109,7 @@ def test_time_filter_uses_utc(client, owner, node):
     assert [row["seq_no"] for row in response.json()] == [4, 3]
 
 
-def test_ble_relay_by_inspector(api, client, owner, farm, node):
+def test_user_token_cannot_upload_measurements(api, client, owner, farm, node):
     inspector = api.user("inspector@vineyard.ua")
     api.add_member(owner, farm["id"], "inspector@vineyard.ua", "inspector")
     node_id = node["node"]["id"]
@@ -119,9 +118,8 @@ def test_ble_relay_by_inspector(api, client, owner, farm, node):
         json={"measurements": readings(1, 2)},
         headers=inspector,
     )
-    assert response.status_code == 200 and response.json()["accepted"] == 2
-    rows = client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json()
-    assert {row["source"] for row in rows} == {"ble_relay"}
+    assert response.status_code == 401
+    assert client.get(f"/api/v1/nodes/{node_id}/measurements", headers=owner).json() == []
 
 
 def test_batch_without_credentials_and_with_bad_values(client, node):

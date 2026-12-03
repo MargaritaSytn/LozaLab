@@ -52,7 +52,6 @@ class SensorNode(TimestampMixin, Base):
     device_key_hash: Mapped[str | None] = mapped_column(String(64))
     key_issued_at: Mapped[datetime | None]
     last_seen_at: Mapped[datetime | None]
-    last_battery_v: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
     last_seq_no: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
     plot: Mapped["Plot | None"] = relationship(back_populates="nodes")

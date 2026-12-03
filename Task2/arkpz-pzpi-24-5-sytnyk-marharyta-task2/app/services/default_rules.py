@@ -82,6 +82,6 @@ DEFAULT_RULES: list[dict] = [
         "name_en": "Node technical fault",
         "metric": None,
         "weight": 15,
-        "params": {"missing_intervals": 3, "stuck_hours": 6, "battery_min_v": 3.4},
+        "params": {"missing_intervals": 3, "stuck_hours": 6},
     },
 ]

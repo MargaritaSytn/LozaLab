@@ -37,11 +37,6 @@ class NodeStatus(StrEnum):
     RETIRED = "retired"
 
 
-class MeasurementSource(StrEnum):
-    DIRECT = "direct"  # node -> server over HTTPS
-    BLE_RELAY = "ble_relay"  # node -> phone (BLE) -> server
-
-
 class Metric(StrEnum):
     SOIL_MOISTURE = "soil_moisture"
     AIR_TEMPERATURE = "air_temperature"

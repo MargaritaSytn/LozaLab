@@ -10,7 +10,7 @@ from app.core.errors import AppError, AuthError, ConflictError, NotFoundError
 from app.core.security import generate_secret_token, secrets_equal, sha256_hex, utc_now
 from app.core.units import temperature_for, temperature_unit
 from app.models import Measurement, SensorNode, User
-from app.models.enums import FarmRole, MeasurementSource, NodeStatus
+from app.models.enums import FarmRole, NodeStatus
 from app.repositories.entities import MeasurementRepository, NodeRepository, PlotRepository
 from app.schemas.nodes import BatchResult, MeasurementBatch, MeasurementRead, NodeCreate, NodeUpdate
 from app.services.access import AccessService
@@ -124,12 +124,10 @@ class MeasurementService:
         self.measurements = MeasurementRepository(db)
         self.access = AccessService(db)
 
-    def ingest_batch(
-        self, node: SensorNode, batch: MeasurementBatch, source: MeasurementSource
-    ) -> BatchResult:
+    def ingest_batch(self, node: SensorNode, batch: MeasurementBatch) -> BatchResult:
         """Store a batch of readings idempotently and update the node's state.
 
-        The node deletes records from its flash buffer only after it receives
+        The node deletes records from its buffer only after it receives
         ``last_seq_no``, so a lost response never leads to data loss, and a
         repeated batch never leads to duplicates.
         """
@@ -140,7 +138,7 @@ class MeasurementService:
             raise AppError("node_retired", status_code=409)
 
         rows = [
-            {**reading.model_dump(), "node_id": node.id, "source": source}
+            {**reading.model_dump(), "node_id": node.id}
             for reading in sorted(batch.measurements, key=lambda item: item.seq_no)
         ]
         inserted = self.measurements.insert_ignoring_duplicates(rows)
@@ -148,8 +146,6 @@ class MeasurementService:
         newest = rows[-1]
         node.last_seen_at = utc_now()
         node.last_seq_no = max(node.last_seq_no, newest["seq_no"])
-        if newest.get("battery_v") is not None:
-            node.last_battery_v = newest["battery_v"]
         if batch.firmware_version:
             node.firmware_version = batch.firmware_version
         if node.status == NodeStatus.INACTIVE:
@@ -193,7 +189,5 @@ class MeasurementService:
             temperature_unit=unit,
             air_humidity_pct=as_float(row.air_humidity_pct),
             leaf_wetness_pct=as_float(row.leaf_wetness_pct),
-            battery_v=as_float(row.battery_v),
             quality_flags=row.quality_flags,
-            source=row.source,
         )

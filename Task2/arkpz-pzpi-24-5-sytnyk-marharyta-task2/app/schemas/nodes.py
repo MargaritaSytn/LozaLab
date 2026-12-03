@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import MeasurementSource, NodeStatus
+from app.models.enums import NodeStatus
 from app.schemas.common import AwareDatetime, ORMModel
 
 
@@ -51,7 +51,6 @@ class NodeRead(ORMModel):
     config_version: int
     calibration: dict | None
     last_seen_at: datetime | None
-    last_battery_v: Decimal | None
     last_seq_no: int
     created_at: datetime
 
@@ -81,7 +80,6 @@ class MeasurementIn(BaseModel):
     air_temperature_c: Decimal | None = Field(default=None, ge=-60, le=80)
     air_humidity_pct: Decimal | None = Field(default=None, ge=0, le=100)
     leaf_wetness_pct: Decimal | None = Field(default=None, ge=0, le=100)
-    battery_v: Decimal | None = Field(default=None, ge=0, le=5)
     quality_flags: int = Field(default=0, ge=0, le=7)
 
 
@@ -106,6 +104,4 @@ class MeasurementRead(BaseModel):
     temperature_unit: str
     air_humidity_pct: float | None
     leaf_wetness_pct: float | None
-    battery_v: float | None
     quality_flags: int
-    source: MeasurementSource

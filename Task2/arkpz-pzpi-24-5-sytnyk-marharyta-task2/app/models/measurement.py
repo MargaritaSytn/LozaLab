@@ -18,7 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-from app.models.enums import MeasurementSource, Metric, db_enum
+from app.models.enums import Metric, db_enum
 
 # Bit flags set by the node firmware for every reading.
 QUALITY_OK = 0
@@ -47,13 +47,7 @@ class Measurement(Base):
     air_temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     air_humidity_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     leaf_wetness_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    battery_v: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
     quality_flags: Mapped[int] = mapped_column(SmallInteger, default=QUALITY_OK, nullable=False)
-    source: Mapped[MeasurementSource] = mapped_column(
-        db_enum(MeasurementSource, "measurement_source"),
-        default=MeasurementSource.DIRECT,
-        nullable=False,
-    )
 
 
 class HourlyAggregate(Base):
