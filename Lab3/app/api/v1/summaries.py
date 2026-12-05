@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import CurrentUser, DbSession, Page, RequestLocale, set_total
-from app.schemas.common import ERROR_RESPONSES
+from app.schemas.common import ERROR_RESPONSES, ErrorResponse
 from app.schemas.work import SummaryRead, SummaryRequest
 from app.services.summary_service import SummaryService
 
@@ -16,6 +16,7 @@ router = APIRouter(responses=ERROR_RESPONSES, tags=["summaries"])
     "/farms/{farm_id}/summaries",
     response_model=SummaryRead,
     status_code=status.HTTP_201_CREATED,
+    responses={429: {"model": ErrorResponse, "description": "Daily summary limit reached"}},
     summary="Summarize the period in the request language and propose draft tasks",
 )
 def request_summary(

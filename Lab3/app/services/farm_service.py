@@ -19,8 +19,8 @@ from app.repositories.entities import (
 from app.schemas.farms import FarmCreate, FarmUpdate, MemberAdd, MemberRead, PlotCreate, PlotUpdate
 from app.services.access import AccessService
 from app.services.audit_service import AuditService
-from app.services.default_rules import DEFAULT_RULES
 from app.services.geo import ring_area_ha, ring_centroid
+from app.services.settings_service import SettingsService
 
 # ICU collations give correct alphabetical order for Ukrainian (і, ї, є, ґ) and English.
 COLLATIONS = {"uk": "uk-UA-x-icu", "en": "en-US-x-icu"}
@@ -38,11 +38,11 @@ class FarmService:
 
     # ── Farms ────────────────────────────────────────────────────────────────
     def create_farm(self, user: User, data: FarmCreate) -> Farm:
-        """Create a farm, make the creator its owner and copy the default rules."""
+        """Create a farm, make the creator its owner and copy the rule templates."""
         farm = self.farms.add(Farm(**data.model_dump()))
         self.members.add(FarmMember(farm_id=farm.id, user_id=user.id, role=FarmRole.OWNER))
-        for template in DEFAULT_RULES:
-            self.rules.add(Rule(farm_id=farm.id, **template))
+        for template in SettingsService(self.db).current().rule_templates:
+            self.rules.add(Rule(farm_id=farm.id, **template.model_dump()))
         self.db.commit()
         return farm
 

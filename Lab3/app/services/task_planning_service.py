@@ -25,16 +25,14 @@ from app.services.priority import (
     LEVEL_DEADLINES,
     EventInput,
     Priority,
+    RepeatPolicy,
     compute_priority,
     is_repeat_suppressed,
 )
+from app.services.settings_service import SettingsService
 
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
-NOTIFIED_LEVELS = {
-    TaskPriority.CRITICAL: "notify_task_critical",
-    TaskPriority.HIGH: "notify_task_high",
-}
 NOTIFIED_ROLES = (FarmRole.OWNER, FarmRole.AGRONOMIST)
 LEVEL_ORDER = [TaskPriority.LOW, TaskPriority.MEDIUM, TaskPriority.HIGH, TaskPriority.CRITICAL]
 
@@ -63,6 +61,12 @@ class TaskPlanningService:
         self.rules = RuleRepository(db)
         self.members = MemberRepository(db)
         self.notifications = NotificationRepository(db)
+        settings = SettingsService(db).current()
+        self.repeat_policy = RepeatPolicy(
+            quiet_period=timedelta(hours=settings.repeat_quiet_period_h),
+            min_rise=settings.repeat_severity_rise,
+        )
+        self.notified_levels = set(settings.notification_levels)
 
     def plan_farm(self, farm_id: uuid.UUID, now: datetime) -> PlanningResult:
         result = PlanningResult()
@@ -102,7 +106,7 @@ class TaskPlanningService:
     def _not_repeated(
         self, plot: Plot, events: list[ConditionEvent], now: datetime
     ) -> list[ConditionEvent]:
-        """BL-6: drop events of rules checked during the last 24 h that did not get worse."""
+        """BL-6: drop events of rules checked during the quiet period that did not get worse."""
         last = self.tasks.last_closed(plot.id)
         if last is None or last.closed_at is None:
             return events
@@ -112,7 +116,10 @@ class TaskPlanningService:
             event
             for event in events
             if not is_repeat_suppressed(
-                checked.get(self._rule(event.rule_id).code), float(event.severity), since_close
+                checked.get(self._rule(event.rule_id).code),
+                float(event.severity),
+                since_close,
+                self.repeat_policy,
             )
         ]
 
@@ -171,10 +178,9 @@ class TaskPlanningService:
             new_due = now + deadline
             task.due_at = min(task.due_at, new_due) if task.due_at else new_due
 
-    @staticmethod
-    def _needs_notice(previous: TaskPriority | None, current: TaskPriority) -> bool:
+    def _needs_notice(self, previous: TaskPriority | None, current: TaskPriority) -> bool:
         """Notify on a new urgent task or when a task becomes more urgent than before."""
-        if current not in NOTIFIED_LEVELS:
+        if current not in self.notified_levels:
             return False
         return previous is None or LEVEL_ORDER.index(current) > LEVEL_ORDER.index(previous)
 
@@ -189,7 +195,7 @@ class TaskPlanningService:
                     user_id=user_id,
                     farm_id=plot.farm_id,
                     task_id=task.id,
-                    message_code=NOTIFIED_LEVELS[task.priority_level],
+                    message_code=f"notify_task_{task.priority_level.value}",
                     params={"task": f"T-{task.id}", "plot": plot.code},
                 )
             )

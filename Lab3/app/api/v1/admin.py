@@ -14,12 +14,15 @@ from app.schemas.admin import (
     AdminUserUpdate,
     AuditEntryRead,
     FarmProcessingRead,
+    SystemSettingsRead,
+    SystemSettingsValues,
     SystemStats,
     UserSort,
 )
 from app.schemas.common import ERROR_RESPONSES
 from app.services.admin_service import AdminService, UserFilter
 from app.services.audit_service import AuditService
+from app.services.settings_service import SettingsService
 
 router = APIRouter(prefix="/admin", responses=ERROR_RESPONSES, tags=["admin"])
 
@@ -107,3 +110,19 @@ def audit_log(
 def run_processing(admin: AdminUser, db: DbSession) -> list[FarmProcessingRead]:
     reports = AdminService(db).run_processing(admin)
     return [FarmProcessingRead(**report.as_dict()) for report in reports]
+
+
+@router.get("/settings", response_model=SystemSettingsRead, summary="Current system settings")
+def read_settings(_admin: AdminUser, db: DbSession) -> SystemSettingsRead:
+    return SettingsService(db).read()
+
+
+@router.put(
+    "/settings",
+    response_model=SystemSettingsRead,
+    summary="Replace the system settings; they apply without a restart",
+)
+def replace_settings(
+    data: SystemSettingsValues, admin: AdminUser, db: DbSession
+) -> SystemSettingsRead:
+    return SettingsService(db).replace(admin, data)

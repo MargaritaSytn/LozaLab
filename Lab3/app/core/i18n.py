@@ -95,6 +95,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Високий пріоритет: {task} на ділянці {plot}, перевірити протягом 24 год",
         "en": "High priority: {task} on plot {plot}, inspect within 24 h",
     },
+    "notify_task_medium": {
+        "uk": "Середній пріоритет: {task} на ділянці {plot}, перевірити протягом 72 год",
+        "en": "Medium priority: {task} on plot {plot}, inspect within 72 h",
+    },
+    "notify_task_low": {
+        "uk": "Низький пріоритет: {task} на ділянці {plot}, перевірити за можливості",
+        "en": "Low priority: {task} on plot {plot}, inspect when convenient",
+    },
     "route_not_planned": {
         "uk": "Змінювати порядок можна лише в запланованому обході",
         "en": "Only a planned route can be reordered",
@@ -146,6 +154,14 @@ MESSAGES: dict[str, dict[str, str]] = {
     "admin_self_change": {
         "uk": "Адміністратор не може заблокувати себе або зняти з себе права адміністратора",
         "en": "Administrators cannot block themselves or revoke their own rights",
+    },
+    "rule_template_invalid": {
+        "uk": "Шаблон правила {rule} має невірні параметри: {field}",
+        "en": "Rule template {rule} has invalid parameters: {field}",
+    },
+    "summary_limit_reached": {
+        "uk": "Для господарства вже сформовано {limit} підсумків за останню добу",
+        "en": "The farm has already requested {limit} summaries in the last 24 hours",
     },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",

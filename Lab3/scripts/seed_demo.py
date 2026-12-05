@@ -31,8 +31,8 @@ from app.models import (
 )
 from app.models.enums import FarmRole, Locale, TaskPriority, TaskStatus
 from app.repositories.entities import UserRepository
-from app.services.default_rules import DEFAULT_RULES
 from app.services.geo import ring_area_ha, ring_centroid
+from app.services.settings_service import SettingsService
 
 DEMO_PASSWORD = "Demo-Vine-2026"
 USERS = [
@@ -106,8 +106,8 @@ def seed() -> None:
         db.flush()
         for user, (_email, _name, role, _locale) in zip(users, USERS, strict=True):
             db.add(FarmMember(farm_id=farm.id, user_id=user.id, role=role))
-        for template in DEFAULT_RULES:
-            db.add(Rule(farm_id=farm.id, **template))
+        for template in SettingsService(db).current().rule_templates:
+            db.add(Rule(farm_id=farm.id, **template.model_dump()))
 
         keys: dict[str, str] = {}
         plots: list[Plot] = []

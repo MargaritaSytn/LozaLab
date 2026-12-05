@@ -5,9 +5,9 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import Locale
+from app.models.enums import Locale, Metric, TaskPriority
 
 
 class FarmProcessingRead(BaseModel):
@@ -88,3 +88,59 @@ class AuditEntryRead(BaseModel):
     ip_address: str | None
     details: dict[str, Any] | None
     created_at: datetime
+
+
+class RuleTemplate(BaseModel):
+    """A rule copied into every new farm; the farm agronomist tunes the copy."""
+
+    code: str = Field(pattern=r"^R-\d{2}$")
+    name_uk: str = Field(min_length=2, max_length=150)
+    name_en: str = Field(min_length=2, max_length=150)
+    metric: Metric | None = None
+    weight: int = Field(ge=0, le=100)
+    params: dict[str, Any] = Field(default_factory=dict)
+    is_enabled: bool = True
+
+
+class SystemSettingsValues(BaseModel):
+    """Settings an administrator changes without restarting the server (IR-15)."""
+
+    processing_interval_min: int = Field(
+        default=15, ge=1, le=1440, description="How often the worker processes all farms"
+    )
+    # Longer than the longest rule duration (R-02, 24 h), so such a period is fully visible.
+    detection_window_h: int = Field(
+        default=48, ge=24, le=168, description="How far back the rules are re-evaluated"
+    )
+    summary_daily_limit: int = Field(
+        default=20, ge=1, le=1000, description="Summaries one farm can request per 24 h"
+    )
+    notification_levels: list[TaskPriority] = Field(
+        default=[TaskPriority.CRITICAL, TaskPriority.HIGH],
+        description="Task priority levels that notify the owner and agronomists",
+    )
+    repeat_quiet_period_h: int = Field(
+        default=24, ge=0, le=168, description="BL-6: hours after a check without repeated tasks"
+    )
+    repeat_severity_rise: float = Field(
+        default=0.3, ge=0, le=1, description="BL-6: severity rise that still raises a task"
+    )
+    rule_templates: list[RuleTemplate] = Field(min_length=1)
+
+    @field_validator("notification_levels")
+    @classmethod
+    def distinct_levels(cls, levels: list[TaskPriority]) -> list[TaskPriority]:
+        return sorted(set(levels), key=list(TaskPriority).index)
+
+    @field_validator("rule_templates")
+    @classmethod
+    def distinct_codes(cls, templates: list[RuleTemplate]) -> list[RuleTemplate]:
+        codes = [template.code for template in templates]
+        if len(codes) != len(set(codes)):
+            raise ValueError("rule codes must be unique")
+        return templates
+
+
+class SystemSettingsRead(SystemSettingsValues):
+    updated_at: datetime | None
+    updated_by: uuid.UUID | None

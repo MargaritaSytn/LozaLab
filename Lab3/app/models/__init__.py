@@ -9,6 +9,7 @@ from app.models.notification import Notification
 from app.models.plot import Plot
 from app.models.route import InspectionRoute, RouteStop
 from app.models.rule import ConditionEvent, Rule
+from app.models.settings import SystemSetting
 from app.models.summary import Summary
 from app.models.task import InspectionTask, TaskStatusHistory, task_events
 from app.models.user import RefreshToken, User
@@ -31,6 +32,7 @@ __all__ = [
     "Rule",
     "SensorNode",
     "Summary",
+    "SystemSetting",
     "TaskStatusHistory",
     "User",
     "task_events",

@@ -23,6 +23,7 @@ from app.models import (
     Rule,
     SensorNode,
     Summary,
+    SystemSetting,
     TaskStatusHistory,
     User,
     task_events,
@@ -289,3 +290,7 @@ class PhotoRepository(BaseRepository[Photo]):
 
 class RouteRepository(BaseRepository[InspectionRoute]):
     model = InspectionRoute
+
+
+class SystemSettingRepository(BaseRepository[SystemSetting]):
+    model = SystemSetting

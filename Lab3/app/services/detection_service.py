@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.models import ConditionEvent, Plot, Rule, SensorNode
 from app.models.enums import EventStatus, Metric, NodeStatus
@@ -49,6 +48,7 @@ from app.services.rule_params import (
     SharpChangeParams,
     ThresholdParams,
 )
+from app.services.settings_service import SettingsService
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +145,7 @@ class DetectionService:
         context = EvaluationContext(
             farm_id=farm_id,
             zone=ZoneInfo(farm.timezone),
-            start=end - timedelta(hours=get_settings().detection_window_h),
+            start=end - timedelta(hours=SettingsService(self.db).current().detection_window_h),
             end=end,
             now=now,
         )

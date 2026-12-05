@@ -9,13 +9,14 @@ it is rebuilt with codes instead of names (the "repeat once" step).
 import statistics
 import uuid
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.core.i18n import translate
+from app.core.security import utc_now
 from app.models import (
     ConditionEvent,
     Inspection,
@@ -39,6 +40,7 @@ from app.repositories.entities import (
 from app.schemas.work import SummaryRequest
 from app.services.access import AccessService
 from app.services.analytics_service import resolve_period
+from app.services.settings_service import SettingsService
 from app.services.summary_builder import (
     TEMPLATE_VERSION,
     ClosedTask,
@@ -53,6 +55,7 @@ from app.services.summary_validation import parse_ref, summary_issues
 
 SUMMARIZED_METRICS = (Metric.SOIL_MOISTURE, Metric.AIR_TEMPERATURE)
 GENERATOR_NAME = "template"
+LIMIT_WINDOW = timedelta(hours=24)
 
 
 class SummaryService:
@@ -75,6 +78,7 @@ class SummaryService:
         self.access.require(user, farm_id, FarmRole.AGRONOMIST)
         if data.plot_id is not None:
             self.access.require_plot(user, data.plot_id, FarmRole.AGRONOMIST)
+        self._check_daily_limit(farm_id)
         start, end = resolve_period(data.period_start, data.period_end)
         plots = self._plots(farm_id, data.plot_id)
         drafts = self._create_drafts(farm_id, plots, locale)
@@ -113,6 +117,19 @@ class SummaryService:
             raise NotFoundError("summary")
         self.access.require(user, summary.farm_id, FarmRole.VIEWER)
         return summary
+
+    def _check_daily_limit(self, farm_id: uuid.UUID) -> None:
+        """IR-15: the administrator limits how many summaries one farm requests per day.
+
+        Every summary creates draft tasks and scans a period of measurements,
+        so an unlimited number of requests would flood the farm with drafts.
+        """
+        limit = SettingsService(self.db).current().summary_daily_limit
+        recent = self.summaries.count(
+            Summary.farm_id == farm_id, Summary.created_at >= utc_now() - LIMIT_WINDOW
+        )
+        if recent >= limit:
+            raise AppError("summary_limit_reached", status_code=429, limit=limit)
 
     # ── Validation ──
 

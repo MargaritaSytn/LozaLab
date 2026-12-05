@@ -73,3 +73,17 @@ class NodeFaultParams(BaseModel):
 
     missing_intervals: int = Field(default=3, ge=1)
     stuck_hours: int = Field(default=6, ge=2)
+
+
+# Parameter model of every rule of the base set: the code decides how a rule is evaluated.
+PARAMS_BY_CODE: dict[str, type[BaseModel]] = {
+    "R-01": ThresholdParams,
+    "R-02": ThresholdParams,
+    "R-03": ThresholdParams,
+    "R-04": ThresholdParams,
+    "R-05": LeafWetnessParams,
+    "R-06": SharpChangeParams,
+    "R-07": PlotDeviationParams,
+    "R-08": SeasonalDeviationParams,
+    "R-09": NodeFaultParams,
+}

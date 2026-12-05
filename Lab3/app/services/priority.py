@@ -33,9 +33,14 @@ LEVEL_DEADLINES: dict[TaskPriority, timedelta | None] = {
     TaskPriority.LOW: None,
 }
 
-# BL-6: after a check, the same rule raises a new task within 24 h only if it got worse.
-REPEAT_QUIET_PERIOD = timedelta(hours=24)
-REPEAT_SEVERITY_RISE = 0.3
+
+@dataclass(frozen=True)
+class RepeatPolicy:
+    """BL-6: after a check, the same rule raises a new task within the quiet period
+    only if its severity rose by at least ``min_rise`` (set by the administrator)."""
+
+    quiet_period: timedelta
+    min_rise: float
 
 
 @dataclass(frozen=True)
@@ -140,10 +145,13 @@ def compute_priority(
 
 
 def is_repeat_suppressed(
-    previous_severity: float | None, new_severity: float, since_close: timedelta
+    previous_severity: float | None,
+    new_severity: float,
+    since_close: timedelta,
+    policy: RepeatPolicy,
 ) -> bool:
-    """BL-6: a recently checked rule stays quiet unless its severity rose by 0.3 or more."""
-    if previous_severity is None or since_close >= REPEAT_QUIET_PERIOD:
+    """BL-6: a recently checked rule stays quiet unless its severity rose enough."""
+    if previous_severity is None or since_close >= policy.quiet_period:
         return False
     # Severities have two decimals; rounding keeps 0.5 → 0.8 from being 0.29999….
-    return round(new_severity - previous_severity, SCORE_DIGITS) < REPEAT_SEVERITY_RISE
+    return round(new_severity - previous_severity, SCORE_DIGITS) < policy.min_rise

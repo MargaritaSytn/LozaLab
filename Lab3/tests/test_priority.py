@@ -7,6 +7,7 @@ import pytest
 from app.models.enums import TaskPriority
 from app.services.priority import (
     EventInput,
+    RepeatPolicy,
     compute_priority,
     duration_factor,
     is_repeat_suppressed,
@@ -16,6 +17,8 @@ from app.services.priority import (
 
 DRY_SOIL = EventInput(event_id=1, rule_code="R-01", weight=40, severity=0.8, duration_h=12)
 SHARP_CHANGE = EventInput(event_id=2, rule_code="R-06", weight=15, severity=0.55, duration_h=2)
+
+POLICY = RepeatPolicy(quiet_period=timedelta(hours=24), min_rise=0.3)
 
 
 def test_coefficients():
@@ -67,7 +70,7 @@ def test_priority_is_capped_and_explained():
 
 def test_repeat_check_after_inspection():
     two_hours = timedelta(hours=2)
-    assert is_repeat_suppressed(0.5, 0.7, two_hours)  # not worse enough
-    assert not is_repeat_suppressed(0.5, 0.8, two_hours)  # +0.3: a new task is needed
-    assert not is_repeat_suppressed(0.5, 0.5, timedelta(hours=25))  # quiet period is over
-    assert not is_repeat_suppressed(None, 0.5, two_hours)  # the rule was not checked
+    assert is_repeat_suppressed(0.5, 0.7, two_hours, POLICY)  # not worse enough
+    assert not is_repeat_suppressed(0.5, 0.8, two_hours, POLICY)  # +0.3: a new task is needed
+    assert not is_repeat_suppressed(0.5, 0.5, timedelta(hours=25), POLICY)  # quiet period is over
+    assert not is_repeat_suppressed(None, 0.5, two_hours, POLICY)  # the rule was not checked

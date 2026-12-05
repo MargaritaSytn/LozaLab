@@ -8,11 +8,11 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.models import Farm
 from app.repositories.entities import FarmRepository
 from app.services.aggregation_service import AggregationService
 from app.services.detection_service import DetectionService
+from app.services.settings_service import SettingsService
 from app.services.task_planning_service import TaskPlanningService
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ class ProcessingService:
     def run_farm(self, farm_id: uuid.UUID, now: datetime) -> FarmProcessingReport:
         """Recalculate the recent window of one farm; every step is idempotent."""
         report = FarmProcessingReport(farm_id=farm_id)
-        window = timedelta(hours=get_settings().detection_window_h)
+        window = timedelta(hours=SettingsService(self.db).current().detection_window_h)
         try:
             report.aggregate_rows = AggregationService(self.db).aggregate_farm(
                 farm_id, now - window, now
