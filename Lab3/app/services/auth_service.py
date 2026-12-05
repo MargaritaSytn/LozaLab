@@ -1,6 +1,7 @@
 """Registration, login and token lifecycle."""
 
 from datetime import timedelta
+from typing import NoReturn
 
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models import RefreshToken, User
+from app.models.enums import AuditAction
 from app.repositories.entities import RefreshTokenRepository, UserRepository
 from app.schemas.users import (
     LoginRequest,
@@ -23,6 +25,7 @@ from app.schemas.users import (
     TokenPair,
     UserUpdate,
 )
+from app.services.audit_service import AuditService
 
 
 class AuthService:
@@ -30,6 +33,7 @@ class AuthService:
         self.db = db
         self.users = UserRepository(db)
         self.tokens = RefreshTokenRepository(db)
+        self.audit = AuditService(db)
 
     def register(self, data: RegisterRequest) -> User:
         """Create an account. Explicit consent to data processing is mandatory (GDPR)."""
@@ -54,13 +58,20 @@ class AuthService:
         user = self.users.get_by_email(data.email)
         # The same error for unknown e-mail and wrong password prevents account enumeration.
         if user is None or not verify_password(data.password, user.password_hash):
-            raise AuthError("invalid_credentials")
+            self._reject_login(user, "invalid_credentials")
         if not user.is_active:
-            raise AuthError("user_inactive")
+            self._reject_login(user, "user_inactive")
         user.last_login_at = utc_now()
         pair = self._issue_tokens(user)
+        self.audit.record(AuditAction.LOGIN, user.id, "user", user.id)
         self.db.commit()
         return pair
+
+    def _reject_login(self, user: User | None, code: str) -> NoReturn:
+        """Record a failed login (a series of them shows password guessing) and refuse it."""
+        self.audit.record(AuditAction.LOGIN_FAILED, user.id if user else None, reason=code)
+        self.db.commit()
+        raise AuthError(code)
 
     def refresh(self, refresh_token: str) -> TokenPair:
         """Exchange a valid refresh token for a new pair (the old one is revoked)."""
@@ -87,6 +98,7 @@ class AuthService:
             raise AppError("wrong_password", status_code=422)
         user.password_hash = hash_password(data.new_password)
         self.tokens.revoke_all_for_user(user.id, utc_now())
+        self.audit.record(AuditAction.PASSWORD_CHANGED, user.id, "user", user.id)
         self.db.commit()
 
     def update_profile(self, user: User, data: UserUpdate) -> User:

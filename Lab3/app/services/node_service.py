@@ -10,7 +10,7 @@ from app.core.errors import AppError, AuthError, ConflictError, NotFoundError
 from app.core.security import generate_secret_token, secrets_equal, sha256_hex, utc_now
 from app.core.units import temperature_for, temperature_unit
 from app.models import Measurement, SensorNode, User
-from app.models.enums import FarmRole, NodeStatus
+from app.models.enums import AuditAction, FarmRole, NodeStatus
 from app.repositories.entities import MeasurementRepository, NodeRepository, PlotRepository
 from app.schemas.nodes import (
     BatchResult,
@@ -22,6 +22,7 @@ from app.schemas.nodes import (
     PlotState,
 )
 from app.services.access import AccessService
+from app.services.audit_service import AuditService
 from app.services.measurement_quality import flag_out_of_range
 
 # Changing any of these fields means the node must download a new configuration.
@@ -39,6 +40,7 @@ class NodeService:
         self.nodes = NodeRepository(db)
         self.plots = PlotRepository(db)
         self.access = AccessService(db)
+        self.audit = AuditService(db)
 
     def list_nodes(
         self, user: User, farm_id: uuid.UUID, limit: int, offset: int
@@ -95,6 +97,7 @@ class NodeService:
         device_key = generate_secret_token()
         node.device_key_hash = sha256_hex(device_key)
         node.key_issued_at = utc_now()
+        self.audit.record(AuditAction.NODE_KEY_ROTATED, user.id, "node", node.id)
         self.db.commit()
         return node, device_key
 

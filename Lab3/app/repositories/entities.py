@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
+    AuditLog,
     ConditionEvent,
     Farm,
     FarmMember,
@@ -33,6 +34,10 @@ from app.repositories.base import BaseRepository
 OPEN_TASK_STATUSES = (TaskStatus.NEW, TaskStatus.PLANNED, TaskStatus.IN_PROGRESS)
 # Events of a draft are already proposed for inspection, so they wait for its review.
 PENDING_TASK_STATUSES = (TaskStatus.DRAFT, *OPEN_TASK_STATUSES)
+
+
+class AuditRepository(BaseRepository[AuditLog]):
+    model = AuditLog
 
 
 class UserRepository(BaseRepository[User]):

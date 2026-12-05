@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.models import Farm, FarmMember, Plot, Rule, User
-from app.models.enums import FarmRole
+from app.models.enums import AuditAction, FarmRole
 from app.repositories.entities import (
     FarmRepository,
     MemberRepository,
@@ -18,6 +18,7 @@ from app.repositories.entities import (
 )
 from app.schemas.farms import FarmCreate, FarmUpdate, MemberAdd, MemberRead, PlotCreate, PlotUpdate
 from app.services.access import AccessService
+from app.services.audit_service import AuditService
 from app.services.default_rules import DEFAULT_RULES
 from app.services.geo import ring_area_ha, ring_centroid
 
@@ -33,6 +34,7 @@ class FarmService:
         self.users = UserRepository(db)
         self.rules = RuleRepository(db)
         self.access = AccessService(db)
+        self.audit = AuditService(db)
 
     # ── Farms ────────────────────────────────────────────────────────────────
     def create_farm(self, user: User, data: FarmCreate) -> Farm:
@@ -87,6 +89,14 @@ class FarmService:
         if self.members.get_member(farm_id, invitee.id) is not None:
             raise ConflictError("already_member")
         member = self.members.add(FarmMember(farm_id=farm_id, user_id=invitee.id, role=data.role))
+        self.audit.record(
+            AuditAction.MEMBER_ADDED,
+            user.id,
+            "farm",
+            farm_id,
+            member=str(invitee.id),
+            role=data.role,
+        )
         self.db.commit()
         return MemberRead(
             user_id=invitee.id,
@@ -103,6 +113,15 @@ class FarmService:
         member = self._get_member(farm_id, member_id)
         if member.role == FarmRole.OWNER and role != FarmRole.OWNER:
             self._ensure_not_last_owner(farm_id)
+        self.audit.record(
+            AuditAction.MEMBER_ROLE_CHANGED,
+            user.id,
+            "farm",
+            farm_id,
+            member=str(member_id),
+            old_role=member.role,
+            new_role=role,
+        )
         member.role = role
         self.db.commit()
 
@@ -112,6 +131,9 @@ class FarmService:
         if member.role == FarmRole.OWNER:
             self._ensure_not_last_owner(farm_id)
         self.members.delete(member)
+        self.audit.record(
+            AuditAction.MEMBER_REMOVED, user.id, "farm", farm_id, member=str(member_id)
+        )
         self.db.commit()
 
     def _get_member(self, farm_id: uuid.UUID, member_id: uuid.UUID) -> FarmMember:

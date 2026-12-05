@@ -92,6 +92,23 @@ class SummaryStatus(StrEnum):
     FAILED = "failed"
 
 
+class AuditAction(StrEnum):
+    """Significant actions recorded in the audit log (IR-19)."""
+
+    LOGIN = "login"
+    LOGIN_FAILED = "login_failed"
+    PASSWORD_CHANGED = "password_changed"
+    MEMBER_ADDED = "member_added"
+    MEMBER_ROLE_CHANGED = "member_role_changed"
+    MEMBER_REMOVED = "member_removed"
+    NODE_KEY_ROTATED = "node_key_rotated"
+    USER_BLOCKED = "user_blocked"
+    USER_UNBLOCKED = "user_unblocked"
+    ADMIN_GRANTED = "admin_granted"
+    ADMIN_REVOKED = "admin_revoked"
+    PROCESSING_RUN = "processing_run"
+
+
 def db_enum(enum_cls: type[StrEnum], name: str) -> SqlEnum:
     """Store an enum as VARCHAR with a CHECK constraint (portable, easy to migrate)."""
     return SqlEnum(

@@ -143,6 +143,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Дія доступна лише адміністратору системи",
         "en": "Only a system administrator can do this",
     },
+    "admin_self_change": {
+        "uk": "Адміністратор не може заблокувати себе або зняти з себе права адміністратора",
+        "en": "Administrators cannot block themselves or revoke their own rights",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",

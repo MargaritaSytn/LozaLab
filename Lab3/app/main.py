@@ -20,6 +20,7 @@ from app.api.v1 import (
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.i18n import negotiate_locale
+from app.core.request_context import client_ip
 from app.core.security import utc_now
 
 API_DESCRIPTION = """
@@ -79,9 +80,10 @@ def create_app() -> FastAPI:
     )
 
     @app.middleware("http")
-    async def locale_middleware(request: Request, call_next) -> Response:
-        """Negotiate the response language once per request."""
+    async def request_context_middleware(request: Request, call_next) -> Response:
+        """Negotiate the response language and remember the client address for the audit log."""
         request.state.locale = negotiate_locale(request.headers.get("accept-language"))
+        client_ip.set(request.client.host if request.client else None)
         response = await call_next(request)
         response.headers["Content-Language"] = request.state.locale
         return response
