@@ -7,7 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.v1 import analytics, auth, farms, nodes, notifications, summaries, work
+from app.api.v1 import (
+    admin,
+    analytics,
+    auth,
+    farms,
+    nodes,
+    notifications,
+    summaries,
+    work,
+)
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.i18n import negotiate_locale
@@ -41,6 +50,7 @@ OPENAPI_TAGS = [
     {"name": "photos", "description": "Vine photos"},
     {"name": "summaries", "description": "Condition summaries with references and draft tasks"},
     {"name": "notifications", "description": "In-app notifications about urgent inspections"},
+    {"name": "admin", "description": "System administration (system administrators only)"},
     {"name": "system", "description": "Service status"},
 ]
 
@@ -78,7 +88,7 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
 
-    for module in (auth, farms, nodes, analytics, work, summaries, notifications):
+    for module in (auth, farms, nodes, analytics, work, summaries, notifications, admin):
         app.include_router(module.router, prefix=settings.api_prefix)
 
     @app.get(

@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # How far back the processing job re-evaluates the rules; longer than the
     # longest rule duration (R-02, 24 h) so that such a period is fully visible.
     detection_window_h: int = 48
+    processing_interval_min: int = 15  # how often the worker processes all farms
 
     default_locale: str = "uk"
     supported_locales: tuple[str, ...] = ("uk", "en")

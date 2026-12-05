@@ -24,6 +24,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  worker:
+    build: .
+    command: ["python", "-m", "scripts.worker"]
+    environment:
+      VCMS_DATABASE_URL: postgresql+psycopg://vcms:vcms@db:5432/vcms
+      VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:?set VCMS_JWT_SECRET in .env}
+    depends_on:
+      api:
+        condition: service_started
 volumes:
   pgdata:
   media:

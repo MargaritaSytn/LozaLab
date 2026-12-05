@@ -20,12 +20,13 @@ import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import text, update  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.db.session import engine  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import User  # noqa: E402
 
 PASSWORD = "Vine-Secret-42"
 
@@ -98,6 +99,14 @@ class Api:
             f"/api/v1/farms/{farm_id}/members", json={"email": email, "role": role}, headers=headers
         )
         assert response.status_code == 201, response.text
+
+    def admin(self, email: str = "admin@vineyard.ua") -> dict[str, str]:
+        """Register a user, make them a system administrator and log in."""
+        self.register(email, name="Адміністратор")
+        with SessionLocal() as db:
+            db.execute(update(User).where(User.email == email).values(is_system_admin=True))
+            db.commit()
+        return self.login(email)
 
     def node(
         self, headers: dict[str, str], farm_id: str, plot_id: str, serial: str = "VN-0001"

@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import AuthError
+from app.core.errors import AuthError, ForbiddenError
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models import User
@@ -28,6 +28,13 @@ def get_current_user(credentials: BearerCredentials, db: DbSession) -> User:
     user = UserRepository(db).get(decode_access_token(credentials.credentials))
     if user is None or not user.is_active:
         raise AuthError("token_invalid")
+    return user
+
+
+def get_admin_user(user: Annotated[User, Depends(get_current_user)]) -> User:
+    """Allow only system administrators (administration functions, IR-15 – IR-19)."""
+    if not user.is_system_admin:
+        raise ForbiddenError("admin_required")
     return user
 
 
@@ -59,6 +66,7 @@ def set_total(response: Response, total: int) -> None:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+AdminUser = Annotated[User, Depends(get_admin_user)]
 RequestLocale = Annotated[str, Depends(get_locale)]
 Page = Annotated[Paging, Depends(get_paging)]
 Storage = Annotated[FileStorage, Depends(get_storage)]

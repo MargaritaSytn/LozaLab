@@ -139,6 +139,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "result_not_confirmed": {"uk": "умови не підтверджено", "en": "conditions not confirmed"},
     "result_node_fault": {"uk": "технічна несправність вузла", "en": "node technical fault"},
     "result_plot_inaccessible": {"uk": "ділянка недоступна", "en": "plot inaccessible"},
+    "admin_required": {
+        "uk": "Дія доступна лише адміністратору системи",
+        "en": "Only a system administrator can do this",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",
