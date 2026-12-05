@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import HourlyAggregate, Measurement, SensorNode
@@ -44,6 +44,13 @@ def _as_float(value: Any) -> float | None:
     return None if value is None else float(value)
 
 
+def _weighted_mean() -> ColumnElement:
+    """Mean over several nodes weighted by their number of readings."""
+    return func.sum(HourlyAggregate.mean_value * HourlyAggregate.sample_count) / func.nullif(
+        func.sum(HourlyAggregate.sample_count), 0
+    )
+
+
 class AggregateRepository(BaseRepository[HourlyAggregate]):
     model = HourlyAggregate
 
@@ -71,16 +78,13 @@ class AggregateRepository(BaseRepository[HourlyAggregate]):
         The plot mean is weighted by the number of readings, so a node that
         missed half of its readings does not count as much as a complete one.
         """
-        weighted_mean = func.sum(HourlyAggregate.mean_value * HourlyAggregate.sample_count) / (
-            func.nullif(func.sum(HourlyAggregate.sample_count), 0)
-        )
         query = (
             select(
                 HourlyAggregate.hour_start,
                 func.sum(HourlyAggregate.sample_count),
                 func.min(HourlyAggregate.min_value),
                 func.max(HourlyAggregate.max_value),
-                weighted_mean,
+                _weighted_mean(),
                 func.avg(HourlyAggregate.completeness),
             )
             .join(SensorNode, SensorNode.id == HourlyAggregate.node_id)
@@ -104,6 +108,32 @@ class AggregateRepository(BaseRepository[HourlyAggregate]):
             )
             for hour, count, minimum, maximum, mean, completeness in self.db.execute(query)
         ]
+
+    def farm_plot_means(
+        self, farm_id: uuid.UUID, metric: Metric, start: datetime, end: datetime
+    ) -> dict[datetime, dict[uuid.UUID, float]]:
+        """Hourly mean of every plot of a farm: ``{hour: {plot_id: mean}}``.
+
+        Hours and plots without readings are absent, so they never take part
+        in a comparison as zeros.
+        """
+        query = (
+            select(SensorNode.plot_id, HourlyAggregate.hour_start, _weighted_mean())
+            .join(SensorNode, SensorNode.id == HourlyAggregate.node_id)
+            .where(
+                SensorNode.farm_id == farm_id,
+                SensorNode.plot_id.is_not(None),
+                HourlyAggregate.metric == metric,
+                HourlyAggregate.hour_start >= start,
+                HourlyAggregate.hour_start < end,
+                HourlyAggregate.sample_count > 0,
+            )
+            .group_by(SensorNode.plot_id, HourlyAggregate.hour_start)
+        )
+        means: dict[datetime, dict[uuid.UUID, float]] = {}
+        for plot_id, hour, mean in self.db.execute(query):
+            means.setdefault(hour, {})[plot_id] = float(mean)
+        return means
 
 
 class ReadingWindowRepository(BaseRepository[Measurement]):

@@ -5,9 +5,9 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ForbiddenError, NotFoundError
-from app.models import User
+from app.models import Plot, User
 from app.models.enums import FarmRole
-from app.repositories.entities import FarmRepository, MemberRepository
+from app.repositories.entities import FarmRepository, MemberRepository, PlotRepository
 
 
 class AccessService:
@@ -21,6 +21,7 @@ class AccessService:
     def __init__(self, db: Session) -> None:
         self.members = MemberRepository(db)
         self.farms = FarmRepository(db)
+        self.plots = PlotRepository(db)
 
     def role_in_farm(self, user: User, farm_id: uuid.UUID) -> FarmRole | None:
         if user.is_system_admin:
@@ -38,6 +39,14 @@ class AccessService:
         if role.rank < min_role.rank:
             raise ForbiddenError()
         return role
+
+    def require_plot(self, user: User, plot_id: uuid.UUID, min_role: FarmRole) -> Plot:
+        """Load a plot the user may access with at least ``min_role``."""
+        plot = self.plots.get(plot_id)
+        if plot is None:
+            raise NotFoundError("plot")
+        self.require(user, plot.farm_id, min_role)
+        return plot
 
     def require_assignee(self, farm_id: uuid.UUID, assignee_id: uuid.UUID | None) -> None:
         """A task or route may be assigned only to a farm member who can do inspections."""

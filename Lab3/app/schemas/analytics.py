@@ -45,3 +45,47 @@ class DailyIndicators(BaseModel):
     gdd_day: float | None = Field(description="Growing degree days of the date, base 10 °C")
     gdd_season: float = Field(description="Degree days accumulated since the season start")
     season_start: date
+
+
+class PlotDeviation(BaseModel):
+    plot_id: uuid.UUID
+    code: str
+    name: str
+    mean: float | None
+    z_score: float | None = Field(description="(x − μ) / σ; null if the plot has no data")
+
+
+class FarmComparison(BaseModel):
+    """Plots of a farm compared with each other for one hour."""
+
+    farm_id: uuid.UUID
+    metric: Metric
+    unit: str
+    hour_start: datetime
+    plots_with_data: int
+    comparable: bool = Field(description="At least three plots have data for the hour")
+    mean: float | None
+    std: float | None
+    plots: list[PlotDeviation]
+
+
+class SeasonWeek(BaseModel):
+    season: int
+    week_start: date
+    mean: float | None
+    sample_count: int = Field(description="Hours with data in the week")
+
+
+class SeasonalHistory(BaseModel):
+    """The current week of a plot compared with the same week of previous seasons."""
+
+    plot_id: uuid.UUID
+    metric: Metric
+    unit: str
+    iso_week: int
+    current: SeasonWeek
+    history: list[SeasonWeek]
+    norm_mean: float | None
+    norm_std: float | None
+    norm_seasons: int
+    deviation_sigma: float | None = Field(description="(x − x̄hist) / σhist of the current week")

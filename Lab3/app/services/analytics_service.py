@@ -9,13 +9,12 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import AppError
 from app.core.security import utc_now
 from app.core.units import temperature_delta_for, temperature_for, temperature_unit
-from app.models import Plot, User
+from app.models import User
 from app.models.enums import FarmRole, Metric, UnitSystem
 from app.repositories.analytics import AggregateRepository, PlotHour
-from app.repositories.entities import PlotRepository
 from app.schemas.analytics import AggregatePoint, DailyIndicators, PlotAggregates
 from app.services.access import AccessService
 from app.services.agro_metrics import (
@@ -138,17 +137,25 @@ def day_climate(
     )
 
 
-def _round(value: float | None) -> float | None:
+def round_output(value: float | None) -> float | None:
     return None if value is None else round(value, OUTPUT_DIGITS)
 
 
-def _converter(metric: Metric, unit_system: UnitSystem) -> ValueConverter:
+def value_converter(metric: Metric, unit_system: UnitSystem) -> ValueConverter:
+    """Convert a metric value (a reading, mean or extreme) to the user's units."""
     if metric == Metric.AIR_TEMPERATURE:
-        return lambda value: _round(temperature_for(value, unit_system))
-    return _round
+        return lambda value: round_output(temperature_for(value, unit_system))
+    return round_output
 
 
-def _unit(metric: Metric, unit_system: UnitSystem) -> str:
+def spread_converter(metric: Metric, unit_system: UnitSystem) -> ValueConverter:
+    """Convert a difference of values (σ, deviation), which has no 32 °F offset."""
+    if metric == Metric.AIR_TEMPERATURE:
+        return lambda value: round_output(temperature_delta_for(value, unit_system))
+    return round_output
+
+
+def metric_unit(metric: Metric, unit_system: UnitSystem) -> str:
     if metric == Metric.AIR_TEMPERATURE:
         return temperature_unit(unit_system)
     return NON_TEMPERATURE_UNITS[metric]
@@ -156,7 +163,6 @@ def _unit(metric: Metric, unit_system: UnitSystem) -> str:
 
 class AnalyticsService:
     def __init__(self, db: Session) -> None:
-        self.plots = PlotRepository(db)
         self.aggregates = AggregateRepository(db)
         self.access = AccessService(db)
 
@@ -169,9 +175,9 @@ class AnalyticsService:
         time_to: datetime | None,
     ) -> PlotAggregates:
         """Hourly series of one metric of a plot in the user's unit system."""
-        plot = self._visible_plot(user, plot_id)
+        plot = self.access.require_plot(user, plot_id, FarmRole.VIEWER)
         start, end = resolve_period(time_from, time_to)
-        convert = _converter(metric, user.unit_system)
+        convert = value_converter(metric, user.unit_system)
         points = [
             AggregatePoint(
                 hour_start=hour.hour_start,
@@ -184,7 +190,10 @@ class AnalyticsService:
             for hour in self.aggregates.plot_hourly(plot.id, metric, start, end)
         ]
         return PlotAggregates(
-            plot_id=plot.id, metric=metric, unit=_unit(metric, user.unit_system), points=points
+            plot_id=plot.id,
+            metric=metric,
+            unit=metric_unit(metric, user.unit_system),
+            points=points,
         )
 
     def plot_indicators(self, user: User, plot_id: uuid.UUID, day: date | None) -> DailyIndicators:
@@ -193,7 +202,7 @@ class AnalyticsService:
         The day is taken in the user's time zone: a grower in Kyiv expects
         "today" to start at local midnight, not at 00:00 UTC.
         """
-        plot = self._visible_plot(user, plot_id)
+        plot = self.access.require_plot(user, plot_id, FarmRole.VIEWER)
         zone = ZoneInfo(user.timezone)
         day = day or utc_now().astimezone(zone).date()
         day_start = local_midnight(day, zone)
@@ -210,13 +219,8 @@ class AnalyticsService:
             wetness=self.aggregates.plot_hourly(plot.id, Metric.LEAF_WETNESS, day_start, day_end),
         )
         units = user.unit_system
-
-        def temperature(value: float | None) -> float | None:
-            return _round(temperature_for(value, units))
-
-        def degree_sum(value: float | None) -> float | None:
-            return _round(temperature_delta_for(value, units))
-
+        temperature = value_converter(Metric.AIR_TEMPERATURE, units)
+        degree_sum = spread_converter(Metric.AIR_TEMPERATURE, units)  # GDD is a sum of differences
         return DailyIndicators(
             plot_id=plot.id,
             date=day,
@@ -226,19 +230,12 @@ class AnalyticsService:
             air_temperature_min=temperature(climate.t_min),
             air_temperature_max=temperature(climate.t_max),
             air_temperature_mean=temperature(climate.t_mean),
-            air_humidity_mean_pct=_round(climate.rh_mean),
+            air_humidity_mean_pct=round_output(climate.rh_mean),
             dew_point_mean=temperature(climate.dew_point_mean),
-            vpd_mean_kpa=_round(climate.vpd_mean),
-            vpd_max_kpa=_round(climate.vpd_max),
+            vpd_mean_kpa=round_output(climate.vpd_mean),
+            vpd_max_kpa=round_output(climate.vpd_max),
             leaf_wetness_hours=climate.leaf_wetness_hours,
             gdd_day=degree_sum(climate.gdd_day),
             gdd_season=degree_sum(climate.gdd_season) or 0.0,
             season_start=first_day,
         )
-
-    def _visible_plot(self, user: User, plot_id: uuid.UUID) -> Plot:
-        plot = self.plots.get(plot_id)
-        if plot is None:
-            raise NotFoundError("plot")
-        self.access.require(user, plot.farm_id, FarmRole.VIEWER)
-        return plot
