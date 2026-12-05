@@ -83,6 +83,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Завдання повторюється в маршруті",
         "en": "A task appears twice in the route",
     },
+    "task_title_auto": {
+        "uk": "Перевірити ділянку {plot}: {rules}",
+        "en": "Inspect plot {plot}: {rules}",
+    },
+    "notify_task_critical": {
+        "uk": "Критичний пріоритет: {task} на ділянці {plot}, перевірити протягом 12 год",
+        "en": "Critical priority: {task} on plot {plot}, inspect within 12 h",
+    },
+    "notify_task_high": {
+        "uk": "Високий пріоритет: {task} на ділянці {plot}, перевірити протягом 24 год",
+        "en": "High priority: {task} on plot {plot}, inspect within 24 h",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",
@@ -101,6 +113,7 @@ ENTITY_NAMES: dict[str, dict[str, str]] = {
     "inspection": {"uk": "Огляд", "en": "Inspection"},
     "photo": {"uk": "Фотографія", "en": "Photo"},
     "route": {"uk": "Обхід", "en": "Route"},
+    "notification": {"uk": "Сповіщення", "en": "Notification"},
 }
 
 

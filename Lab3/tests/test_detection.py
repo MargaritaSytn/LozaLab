@@ -1,39 +1,15 @@
 """Rules evaluated over stored data: events are created, extended and closed (BL-4)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from app.db.session import SessionLocal
-from app.services.aggregation_service import AggregationService, floor_hour
-from app.services.detection_service import DetectionService
+from app.services.aggregation_service import AggregationService
+from tests.scenarios import BASE, detect, readings
 
-# The scenario lies in the past, so the node's real "last seen" time is after it
-# and the silence check of R-09 does not interfere.
-BASE = floor_hour(datetime.now(UTC)) - timedelta(hours=12)
 DRY_HOURS = 8
 WET_HOURS = 3
-
-
-def readings(first_seq: int, start: datetime, count: int, soil: float) -> list[dict]:
-    """Quarter-hour readings with a little natural noise, so no sensor looks frozen."""
-    return [
-        {
-            "seq_no": first_seq + index,
-            "measured_at": (start + timedelta(minutes=15 * index)).isoformat(),
-            "soil_moisture_pct": soil + (index % 2) * 0.4,
-            "air_temperature_c": 20 + (index % 3),
-            "air_humidity_pct": 60 + (index % 2),
-            "leaf_is_wet": False,
-        }
-        for index in range(count)
-    ]
-
-
-def process(farm_id: str, now: datetime):
-    with SessionLocal() as db:
-        AggregationService(db).aggregate_farm(farm_id, now - timedelta(hours=48), now)
-        return DetectionService(db).evaluate_farm(farm_id, now)
 
 
 def events(client, owner, farm_id: str) -> list[dict]:
@@ -53,7 +29,7 @@ def dry_plot(api, owner, farm) -> tuple[dict, dict]:
 
 def test_low_soil_moisture_creates_one_active_event(client, owner, farm, dry_plot):
     now = BASE + timedelta(hours=DRY_HOURS)
-    result = process(farm["id"], now)
+    result = detect(farm["id"], now)
     assert (result.created, result.closed, result.skipped_rules) == (1, 0, [])
 
     (event,) = events(client, owner, farm["id"])
@@ -63,18 +39,18 @@ def test_low_soil_moisture_creates_one_active_event(client, owner, farm, dry_plo
     assert float(event["severity"]) == 0.79
     assert event["ref"] == f"E-{event['id']}"
 
-    repeated = process(farm["id"], now)
+    repeated = detect(farm["id"], now)
     assert (repeated.created, repeated.updated) == (0, 1)
     assert len(events(client, owner, farm["id"])) == 1
 
 
 def test_event_is_closed_when_soil_is_wet_again(api, client, owner, farm, dry_plot):
     _, node = dry_plot
-    process(farm["id"], BASE + timedelta(hours=DRY_HOURS))
+    detect(farm["id"], BASE + timedelta(hours=DRY_HOURS))
     rain = BASE + timedelta(hours=DRY_HOURS)
     api.upload(node, readings(DRY_HOURS * 4 + 1, rain, WET_HOURS * 4, soil=28.0))
 
-    result = process(farm["id"], rain + timedelta(hours=WET_HOURS))
+    result = detect(farm["id"], rain + timedelta(hours=WET_HOURS))
     assert (result.created, result.updated) == (1, 1)
     by_rule = {event["details"]["rule_code"]: event for event in events(client, owner, farm["id"])}
     assert by_rule["R-01"]["status"] == "closed"
@@ -97,14 +73,14 @@ def test_plot_rule_overrides_farm_rule(client, owner, farm, dry_plot):
     response = client.post(f"/api/v1/farms/{farm['id']}/rules", json=rule, headers=owner)
     assert response.status_code == 201, response.text
 
-    assert process(farm["id"], BASE + timedelta(hours=DRY_HOURS)).created == 0
+    assert detect(farm["id"], BASE + timedelta(hours=DRY_HOURS)).created == 0
 
 
 def test_rule_with_broken_parameters_is_skipped(client, owner, farm, dry_plot):
     rules = client.get(f"/api/v1/farms/{farm['id']}/rules", headers=owner).json()
     low_soil = next(rule for rule in rules if rule["code"] == "R-01")
     client.patch(f"/api/v1/rules/{low_soil['id']}", json={"params": {"op": "below"}}, headers=owner)
-    result = process(farm["id"], BASE + timedelta(hours=DRY_HOURS))
+    result = detect(farm["id"], BASE + timedelta(hours=DRY_HOURS))
     assert result.skipped_rules == ["R-01"] and result.created == 0
 
 
@@ -115,7 +91,7 @@ def test_impossible_values_create_node_fault_event(api, client, owner, farm):
     broken[1]["soil_moisture_pct"] = 150  # beyond the physical range
     api.upload(node, broken)
 
-    result = process(farm["id"], BASE + timedelta(hours=2))
+    result = detect(farm["id"], BASE + timedelta(hours=2))
     assert result.created == 1
     (event,) = events(client, owner, farm["id"])
     assert event["details"]["rule_code"] == "R-09"
@@ -149,7 +125,7 @@ def test_long_leaf_wetness_creates_event(api, client, owner, farm):
         reading["air_humidity_pct"] = 95.0 + index % 2
     api.upload(node, humid_night)
 
-    process(farm["id"], BASE + timedelta(hours=7))
+    detect(farm["id"], BASE + timedelta(hours=7))
     (event,) = events(client, owner, farm["id"])
     assert event["details"]["rule_code"] == "R-05"
     assert event["details"]["causes"] == [{"wet_hours": 7, "threshold": 6}]
@@ -163,7 +139,7 @@ def test_plot_deviating_from_five_others(api, client, owner, farm):
         node = api.node(owner, farm["id"], plot["id"], serial=f"VN-000{number}")
         api.upload(node, readings(1, BASE, 4 * 4, soil=soil))
 
-    process(farm["id"], BASE + timedelta(hours=4))
+    detect(farm["id"], BASE + timedelta(hours=4))
     (event,) = events(client, owner, farm["id"])
     assert event["details"]["rule_code"] == "R-07"
     assert event["details"]["causes"][0]["z_peak"] == -2.24
@@ -181,7 +157,7 @@ def test_deviation_from_last_season(api, client, owner, farm):
             farm["id"], last_season, last_season + timedelta(hours=6)
         )
 
-    process(farm["id"], BASE + timedelta(hours=3))
+    detect(farm["id"], BASE + timedelta(hours=3))
     (event,) = events(client, owner, farm["id"])
     assert event["details"]["rule_code"] == "R-08"
     # Norm: mean 15 °C, σ = 1.1 °C; 20 °C is 4.56 σ away, so the severity is capped at 1.

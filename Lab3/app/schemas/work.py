@@ -105,6 +105,7 @@ class TaskRead(ORMModel):
     status: TaskStatus
     priority_level: TaskPriority
     priority_score: Decimal
+    priority_breakdown: dict[str, Any] | None
     source: TaskSource
     due_at: datetime | None
     assignee_id: uuid.UUID | None

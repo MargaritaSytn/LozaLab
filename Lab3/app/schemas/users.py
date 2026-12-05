@@ -57,3 +57,15 @@ class UserUpdate(BaseModel):
     locale: Locale | None = None
     timezone: TimeZoneName | None = None
     unit_system: UnitSystem | None = None
+
+
+class NotificationRead(BaseModel):
+    """A notification with its text in the language of the request."""
+
+    id: int
+    farm_id: uuid.UUID
+    task_id: int | None
+    code: str
+    message: str
+    created_at: datetime
+    read_at: datetime | None

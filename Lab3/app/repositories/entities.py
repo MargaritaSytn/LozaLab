@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
@@ -15,6 +15,7 @@ from app.models import (
     InspectionRoute,
     InspectionTask,
     Measurement,
+    Notification,
     Photo,
     Plot,
     RefreshToken,
@@ -22,8 +23,13 @@ from app.models import (
     SensorNode,
     TaskStatusHistory,
     User,
+    task_events,
 )
+from app.models.enums import EventStatus, FarmRole, TaskSource, TaskStatus
 from app.repositories.base import BaseRepository
+
+# A task in one of these statuses still waits for (or is under) inspection.
+OPEN_TASK_STATUSES = (TaskStatus.NEW, TaskStatus.PLANNED, TaskStatus.IN_PROGRESS)
 
 
 class UserRepository(BaseRepository[User]):
@@ -65,6 +71,12 @@ class FarmRepository(BaseRepository[Farm]):
 
 class MemberRepository(BaseRepository[FarmMember]):
     model = FarmMember
+
+    def user_ids_with_roles(self, farm_id: Any, roles: Sequence[FarmRole]) -> list[Any]:
+        query = select(FarmMember.user_id).where(
+            FarmMember.farm_id == farm_id, FarmMember.role.in_(roles)
+        )
+        return list(self.db.scalars(query))
 
     def get_member(self, farm_id: Any, user_id: Any) -> FarmMember | None:
         return self.db.get(FarmMember, (farm_id, user_id))
@@ -155,6 +167,13 @@ class RuleRepository(BaseRepository[Rule]):
 class EventRepository(BaseRepository[ConditionEvent]):
     model = ConditionEvent
 
+    def active_for_farm(self, farm_id: Any) -> list[ConditionEvent]:
+        return self.list(
+            ConditionEvent.farm_id == farm_id,
+            ConditionEvent.status == EventStatus.ACTIVE,
+            order_by=[ConditionEvent.plot_id, ConditionEvent.started_at],
+        )
+
     def not_ended_before(self, plot_id: Any, rule_id: Any, since: datetime) -> list[ConditionEvent]:
         """Events of a rule on a plot that are still active or ended after ``since``."""
         return self.list(
@@ -167,6 +186,64 @@ class EventRepository(BaseRepository[ConditionEvent]):
 
 class TaskRepository(BaseRepository[InspectionTask]):
     model = InspectionTask
+
+    def list_by_urgency(
+        self, *conditions: ColumnElement[bool], limit: int, offset: int
+    ) -> list[InspectionTask]:
+        """Highest priority first; equal priorities by the oldest linked event (BL-5)."""
+        oldest_event = (
+            select(func.min(ConditionEvent.started_at))
+            .join(task_events, task_events.c.event_id == ConditionEvent.id)
+            .where(task_events.c.task_id == InspectionTask.id)
+            .scalar_subquery()
+        )
+        order = [
+            InspectionTask.priority_score.desc(),
+            oldest_event.asc().nulls_last(),
+            InspectionTask.created_at.asc(),
+        ]
+        return self.list(*conditions, order_by=order, limit=limit, offset=offset)
+
+    def open_rule_task(self, plot_id: Any) -> InspectionTask | None:
+        """The automatic task of a plot that is not finished yet (at most one exists)."""
+        return self.db.scalar(
+            select(InspectionTask)
+            .where(
+                InspectionTask.plot_id == plot_id,
+                InspectionTask.source == TaskSource.RULE,
+                InspectionTask.status.in_(OPEN_TASK_STATUSES),
+            )
+            .order_by(InspectionTask.created_at.desc())
+            .limit(1)
+        )
+
+    def last_closed(self, plot_id: Any) -> InspectionTask | None:
+        """The most recently closed task of a plot: the last time someone checked it."""
+        return self.db.scalar(
+            select(InspectionTask)
+            .where(
+                InspectionTask.plot_id == plot_id,
+                InspectionTask.status == TaskStatus.CLOSED,
+                InspectionTask.closed_at.is_not(None),
+            )
+            .order_by(InspectionTask.closed_at.desc())
+            .limit(1)
+        )
+
+    def event_ids_in_open_tasks(self, farm_id: Any) -> set[int]:
+        query = (
+            select(task_events.c.event_id)
+            .join(InspectionTask, InspectionTask.id == task_events.c.task_id)
+            .where(
+                InspectionTask.farm_id == farm_id,
+                InspectionTask.status.in_(OPEN_TASK_STATUSES),
+            )
+        )
+        return set(self.db.scalars(query))
+
+
+class NotificationRepository(BaseRepository[Notification]):
+    model = Notification
 
 
 class TaskHistoryRepository(BaseRepository[TaskStatusHistory]):

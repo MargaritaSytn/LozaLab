@@ -133,15 +133,14 @@ class TaskService:
         limit: int,
         offset: int,
     ) -> tuple[list[InspectionTask], int]:
-        """Tasks of a farm ordered by urgency: score, then the oldest first."""
+        """Tasks of a farm by urgency: priority, then the oldest event, then the oldest task."""
         self.access.require(user, farm_id, FarmRole.VIEWER)
         conditions = [InspectionTask.farm_id == farm_id]
         if statuses:
             conditions.append(InspectionTask.status.in_(statuses))
         if plot_id is not None:
             conditions.append(InspectionTask.plot_id == plot_id)
-        order = [InspectionTask.priority_score.desc(), InspectionTask.created_at.asc()]
-        items = self.tasks.list(*conditions, order_by=order, limit=limit, offset=offset)
+        items = self.tasks.list_by_urgency(*conditions, limit=limit, offset=offset)
         return items, self.tasks.count(*conditions)
 
     def get_task(self, user: User, task_id: int) -> InspectionTask:
@@ -150,7 +149,7 @@ class TaskService:
         return task
 
     def create_task(self, user: User, farm_id: uuid.UUID, data: TaskCreate) -> InspectionTask:
-        """Create a manual task; automatic tasks are created by the rules engine (lab 3)."""
+        """Create a manual task; automatic tasks come from TaskPlanningService."""
         self.access.require(user, farm_id, FarmRole.AGRONOMIST)
         plot = self.plots.get(data.plot_id)
         if plot is None or plot.farm_id != farm_id:

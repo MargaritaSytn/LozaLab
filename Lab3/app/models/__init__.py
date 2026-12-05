@@ -5,6 +5,7 @@ from app.models.farm import Farm, FarmMember
 from app.models.inspection import Inspection, Photo
 from app.models.measurement import HourlyAggregate, Measurement
 from app.models.node import SensorNode
+from app.models.notification import Notification
 from app.models.plot import Plot
 from app.models.route import InspectionRoute, RouteStop
 from app.models.rule import ConditionEvent, Rule
@@ -22,6 +23,7 @@ __all__ = [
     "InspectionRoute",
     "InspectionTask",
     "Measurement",
+    "Notification",
     "Photo",
     "Plot",
     "RefreshToken",

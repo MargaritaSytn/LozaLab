@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -65,6 +66,8 @@ class InspectionTask(TimestampMixin, Base):
     priority_score: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), default=Decimal("0"), nullable=False
     )
+    # Per-event shares of the priority (BL-5); empty for manual tasks.
+    priority_breakdown: Mapped[dict[str, Any] | None]
     source: Mapped[TaskSource] = mapped_column(
         db_enum(TaskSource, "task_source"), default=TaskSource.MANUAL, nullable=False
     )
