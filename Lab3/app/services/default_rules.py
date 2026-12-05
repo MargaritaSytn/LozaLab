@@ -36,7 +36,14 @@ DEFAULT_RULES: list[dict] = [
         "name_en": "Frost risk",
         "metric": Metric.AIR_TEMPERATURE,
         "weight": 50,
-        "params": {"threshold": 1, "op": "le", "season": ["04-01", "10-31"], "reference_range": 5},
+        # Frost damages buds within minutes, so the coldest reading of the hour counts.
+        "params": {
+            "threshold": 1,
+            "op": "le",
+            "statistic": "min",
+            "season": ["04-01", "10-31"],
+            "reference_range": 5,
+        },
     },
     {
         "code": "R-05",

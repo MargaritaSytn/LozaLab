@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, func, select, update
+from sqlalchemy import Select, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
@@ -142,9 +142,27 @@ class MeasurementRepository(BaseRepository[Measurement]):
 class RuleRepository(BaseRepository[Rule]):
     model = Rule
 
+    def enabled_for_plot(self, farm_id: Any, plot_id: Any) -> list[Rule]:
+        """Enabled farm-wide rules and rules of the given plot."""
+        return self.list(
+            Rule.farm_id == farm_id,
+            Rule.is_enabled.is_(True),
+            or_(Rule.plot_id.is_(None), Rule.plot_id == plot_id),
+            order_by=[Rule.code],
+        )
+
 
 class EventRepository(BaseRepository[ConditionEvent]):
     model = ConditionEvent
+
+    def not_ended_before(self, plot_id: Any, rule_id: Any, since: datetime) -> list[ConditionEvent]:
+        """Events of a rule on a plot that are still active or ended after ``since``."""
+        return self.list(
+            ConditionEvent.plot_id == plot_id,
+            ConditionEvent.rule_id == rule_id,
+            or_(ConditionEvent.ended_at.is_(None), ConditionEvent.ended_at >= since),
+            order_by=[ConditionEvent.started_at],
+        )
 
 
 class TaskRepository(BaseRepository[InspectionTask]):

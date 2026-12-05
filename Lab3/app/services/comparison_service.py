@@ -30,6 +30,7 @@ from app.services.analytics_service import (
     value_converter,
 )
 from app.services.plot_comparison import (
+    SeasonalNorm,
     Standardized,
     same_week_start,
     seasonal_norm,
@@ -79,6 +80,20 @@ class ComparisonService:
             plots=[self._deviation(plot, means.get(plot.id), result, value) for plot in plots],
         )
 
+    def hourly_z_scores(
+        self, farm_id: uuid.UUID, metric: Metric, start: datetime, end: datetime
+    ) -> dict[datetime, Standardized[uuid.UUID]]:
+        """Comparison of every hour in [start, end) where at least three plots had data.
+
+        Used by rule R-07; no access check because the processing job calls it.
+        """
+        hourly = self.aggregates.farm_plot_means(farm_id, metric, start, end)
+        return {
+            hour: result
+            for hour, means in sorted(hourly.items())
+            if (result := standardize(means)) is not None
+        }
+
     def seasonal_history(
         self, user: User, plot_id: uuid.UUID, metric: Metric, day: date | None
     ) -> SeasonalHistory:
@@ -108,6 +123,13 @@ class ComparisonService:
             norm_seasons=norm.seasons if norm else 0,
             deviation_sigma=round_output(deviation),
         )
+
+    def seasonal_norm_for(
+        self, plot_id: uuid.UUID, metric: Metric, day: date, zone: ZoneInfo
+    ) -> SeasonalNorm | None:
+        """Seasonal norm of the week of ``day``, used by rule R-08 (no access check)."""
+        history = self._history(plot_id, metric, day, zone)
+        return seasonal_norm({week.season: week.values for week in history})
 
     def _history(
         self, plot_id: uuid.UUID, metric: Metric, day: date, zone: ZoneInfo

@@ -135,6 +135,18 @@ class AggregateRepository(BaseRepository[HourlyAggregate]):
             means.setdefault(hour, {})[plot_id] = float(mean)
         return means
 
+    def node_hourly(
+        self, node_id: uuid.UUID, metric: Metric, start: datetime, end: datetime
+    ) -> list[HourlyAggregate]:
+        """Aggregates of one node and metric in [start, end), oldest first."""
+        return self.list(
+            HourlyAggregate.node_id == node_id,
+            HourlyAggregate.metric == metric,
+            HourlyAggregate.hour_start >= start,
+            HourlyAggregate.hour_start < end,
+            order_by=[HourlyAggregate.hour_start],
+        )
+
 
 class ReadingWindowRepository(BaseRepository[Measurement]):
     """Readings of a node needed for aggregation."""
@@ -158,3 +170,15 @@ class ReadingWindowRepository(BaseRepository[Measurement]):
             Measurement.quality_flags.op("&")(unreliable_flags) == 0,
             order_by=[Measurement.measured_at],
         )
+
+    def flagged_times(
+        self, node_id: uuid.UUID, start: datetime, end: datetime, flags: int
+    ) -> list[datetime]:
+        """Times of readings in [start, end) that carry any of the given quality flags."""
+        query = select(Measurement.measured_at).where(
+            Measurement.node_id == node_id,
+            Measurement.measured_at >= start,
+            Measurement.measured_at < end,
+            Measurement.quality_flags.op("&")(flags) != 0,
+        )
+        return list(self.db.scalars(query))
