@@ -66,14 +66,14 @@ class TaskPlanningService:
 
     def plan_farm(self, farm_id: uuid.UUID, now: datetime) -> PlanningResult:
         result = PlanningResult()
-        in_open_tasks = self.tasks.event_ids_in_open_tasks(farm_id)
+        pending = self.tasks.event_ids_in_pending_tasks(farm_id)
         by_plot: dict[uuid.UUID, list[ConditionEvent]] = defaultdict(list)
         for event in self.events.active_for_farm(farm_id):
             if event.rule_id is not None:  # the weight of a deleted rule is unknown
                 by_plot[event.plot_id].append(event)
         for plot_id, events in by_plot.items():
             plot = self.plots.get(plot_id)
-            new_events = [event for event in events if event.id not in in_open_tasks]
+            new_events = [event for event in events if event.id not in pending]
             self._plan_plot(plot, new_events, now, result)
         self.db.commit()
         return result

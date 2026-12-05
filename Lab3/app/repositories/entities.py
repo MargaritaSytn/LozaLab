@@ -21,6 +21,7 @@ from app.models import (
     RefreshToken,
     Rule,
     SensorNode,
+    Summary,
     TaskStatusHistory,
     User,
     task_events,
@@ -30,6 +31,8 @@ from app.repositories.base import BaseRepository
 
 # A task in one of these statuses still waits for (or is under) inspection.
 OPEN_TASK_STATUSES = (TaskStatus.NEW, TaskStatus.PLANNED, TaskStatus.IN_PROGRESS)
+# Events of a draft are already proposed for inspection, so they wait for its review.
+PENDING_TASK_STATUSES = (TaskStatus.DRAFT, *OPEN_TASK_STATUSES)
 
 
 class UserRepository(BaseRepository[User]):
@@ -174,6 +177,19 @@ class EventRepository(BaseRepository[ConditionEvent]):
             order_by=[ConditionEvent.plot_id, ConditionEvent.started_at],
         )
 
+    def overlapping(
+        self, farm_id: Any, plot_id: Any | None, start: datetime, end: datetime
+    ) -> list[ConditionEvent]:
+        """Events of a farm (or one plot) that lasted at least partly within [start, end)."""
+        conditions = [
+            ConditionEvent.farm_id == farm_id,
+            ConditionEvent.started_at < end,
+            or_(ConditionEvent.ended_at.is_(None), ConditionEvent.ended_at >= start),
+        ]
+        if plot_id is not None:
+            conditions.append(ConditionEvent.plot_id == plot_id)
+        return self.list(*conditions, order_by=[ConditionEvent.plot_id, ConditionEvent.id])
+
     def not_ended_before(self, plot_id: Any, rule_id: Any, since: datetime) -> list[ConditionEvent]:
         """Events of a rule on a plot that are still active or ended after ``since``."""
         return self.list(
@@ -230,13 +246,14 @@ class TaskRepository(BaseRepository[InspectionTask]):
             .limit(1)
         )
 
-    def event_ids_in_open_tasks(self, farm_id: Any) -> set[int]:
+    def event_ids_in_pending_tasks(self, farm_id: Any) -> set[int]:
+        """Events already linked to a draft or to a task that is not finished."""
         query = (
             select(task_events.c.event_id)
             .join(InspectionTask, InspectionTask.id == task_events.c.task_id)
             .where(
                 InspectionTask.farm_id == farm_id,
-                InspectionTask.status.in_(OPEN_TASK_STATUSES),
+                InspectionTask.status.in_(PENDING_TASK_STATUSES),
             )
         )
         return set(self.db.scalars(query))
@@ -244,6 +261,10 @@ class TaskRepository(BaseRepository[InspectionTask]):
 
 class NotificationRepository(BaseRepository[Notification]):
     model = Notification
+
+
+class SummaryRepository(BaseRepository[Summary]):
+    model = Summary
 
 
 class TaskHistoryRepository(BaseRepository[TaskStatusHistory]):

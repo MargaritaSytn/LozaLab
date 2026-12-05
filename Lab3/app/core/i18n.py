@@ -99,6 +99,46 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Змінювати порядок можна лише в запланованому обході",
         "en": "Only a planned route can be reordered",
     },
+    "task_title_draft": {
+        "uk": "Перевірити ділянку {plot} (запропоновано підсумком)",
+        "en": "Inspect plot {plot} (proposed by a summary)",
+    },
+    "draft_reason": {
+        "uk": "Активні події без завдання перевірки: {refs}",
+        "en": "Active events without an inspection task: {refs}",
+    },
+    "summary_plot_events": {
+        "uk": "Ділянка {plot}: {rules}; найвища серйозність {severity}",
+        "en": "Plot {plot}: {rules}; highest severity {severity}",
+    },
+    "summary_metric_change": {
+        "uk": "Ділянка {plot}: {metric} у середньому {value} {unit} ({change} {unit} порівняно з попереднім періодом)",
+        "en": "Plot {plot}: average {metric} {value} {unit} ({change} {unit} against the previous period)",
+    },
+    "summary_metric_value": {
+        "uk": "Ділянка {plot}: {metric} у середньому {value} {unit}",
+        "en": "Plot {plot}: average {metric} {value} {unit}",
+    },
+    "summary_task_closed": {
+        "uk": "Перевірку {task} на ділянці {plot} закрито: {result}",
+        "en": "Inspection {task} on plot {plot} closed: {result}",
+    },
+    "summary_inspections": {
+        "uk": "Оглядів за період: {count}",
+        "en": "Inspections in the period: {count}",
+    },
+    "summary_quiet": {
+        "uk": "За період незвичних умов не виявлено",
+        "en": "No unusual conditions were detected in the period",
+    },
+    "metric_soil_moisture": {"uk": "вологість ґрунту", "en": "soil moisture"},
+    "metric_air_temperature": {"uk": "температура повітря", "en": "air temperature"},
+    "metric_air_humidity": {"uk": "вологість повітря", "en": "air humidity"},
+    "metric_leaf_wetness": {"uk": "змочування листя", "en": "leaf wetness"},
+    "result_confirmed": {"uk": "умови підтверджено", "en": "conditions confirmed"},
+    "result_not_confirmed": {"uk": "умови не підтверджено", "en": "conditions not confirmed"},
+    "result_node_fault": {"uk": "технічна несправність вузла", "en": "node technical fault"},
+    "result_plot_inaccessible": {"uk": "ділянка недоступна", "en": "plot inaccessible"},
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",
@@ -118,6 +158,7 @@ ENTITY_NAMES: dict[str, dict[str, str]] = {
     "photo": {"uk": "Фотографія", "en": "Photo"},
     "route": {"uk": "Обхід", "en": "Route"},
     "notification": {"uk": "Сповіщення", "en": "Notification"},
+    "summary": {"uk": "Підсумок", "en": "Summary"},
 }
 
 
@@ -148,6 +189,19 @@ def negotiate_locale(accept_language: str | None) -> str:
         return settings.default_locale
     candidates.sort(key=lambda item: item[0], reverse=True)
     return candidates[0][1]
+
+
+# Decimal separator of each locale: Ukrainian writes 12,5, English writes 12.5.
+DECIMAL_SEPARATORS = {"uk": ",", "en": "."}
+MINUS_SIGN = "−"  # typographic minus, distinct from a hyphen
+
+
+def format_number(value: float, locale: str, digits: int = 1, signed: bool = False) -> str:
+    """Format a number for text shown to the user according to the locale."""
+    text = f"{abs(value):.{digits}f}".replace(".", DECIMAL_SEPARATORS.get(locale, "."))
+    if value < 0 and round(abs(value), digits) != 0:
+        return MINUS_SIGN + text
+    return f"+{text}" if signed else text
 
 
 def translate(code: str, locale: str, **params: object) -> str:

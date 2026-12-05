@@ -68,7 +68,7 @@ class TaskPriority(StrEnum):
 class TaskSource(StrEnum):
     RULE = "rule"
     MANUAL = "manual"
-    LLM = "llm"
+    SUMMARY = "summary"  # proposed by a condition summary (BL-8)
 
 
 class TaskResult(StrEnum):

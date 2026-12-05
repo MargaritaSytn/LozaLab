@@ -11,6 +11,7 @@ from app.models.enums import (
     EventStatus,
     Metric,
     RouteStatus,
+    SummaryStatus,
     TaskPriority,
     TaskResult,
     TaskSource,
@@ -245,3 +246,27 @@ class RouteOptimization(BaseModel):
     unplaced_task_ids: list[int] = Field(
         description="Tasks of plots without a contour; they stay at the end of the round"
     )
+
+
+# ── Condition summaries ──────────────────────────────────────────────────────
+class SummaryRequest(BaseModel):
+    plot_id: uuid.UUID | None = Field(default=None, description="Only this plot; default: all")
+    period_start: AwareDatetime | None = Field(default=None, description="Default: 24 h ago")
+    period_end: AwareDatetime | None = Field(default=None, description="Default: now")
+
+
+class SummaryRead(ORMModel):
+    id: uuid.UUID
+    farm_id: uuid.UUID
+    plot_id: uuid.UUID | None
+    period_start: datetime
+    period_end: datetime
+    locale: str
+    status: SummaryStatus
+    content: dict[str, Any] | None = Field(
+        description='{"items": [{"text", "refs"}], "draft_tasks": [{"ref", "plot", "refs"}]}'
+    )
+    model_name: str | None
+    prompt_version: str | None
+    requested_by: uuid.UUID | None
+    created_at: datetime
