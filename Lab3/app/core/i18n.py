@@ -83,6 +83,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Завдання повторюється в маршруті",
         "en": "A task appears twice in the route",
     },
+    "period_invalid": {
+        "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
+        "en": "The period must start before it ends and last at most {max_days} days",
+    },
 }
 
 ENTITY_NAMES: dict[str, dict[str, str]] = {

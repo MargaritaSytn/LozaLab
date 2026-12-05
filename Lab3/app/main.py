@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.v1 import auth, farms, nodes, work
+from app.api.v1 import analytics, auth, farms, nodes, work
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.i18n import negotiate_locale
@@ -32,6 +32,7 @@ OPENAPI_TAGS = [
     {"name": "nodes", "description": "Sensor node registry"},
     {"name": "device", "description": "Endpoints called by the IoT client"},
     {"name": "measurements", "description": "Raw readings"},
+    {"name": "analytics", "description": "Hourly aggregates and agrometeorological indicators"},
     {"name": "rules", "description": "Rules for detecting unusual conditions"},
     {"name": "events", "description": "Detected unusual-condition events"},
     {"name": "inspection-tasks", "description": "Field inspection tasks and their life cycle"},
@@ -75,7 +76,7 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
 
-    for module in (auth, farms, nodes, work):
+    for module in (auth, farms, nodes, analytics, work):
         app.include_router(module.router, prefix=settings.api_prefix)
 
     @app.get(

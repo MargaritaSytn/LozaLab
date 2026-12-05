@@ -35,3 +35,12 @@ def hectares_to_acres(value: float | Decimal | None) -> float | None:
     if value is None:
         return None
     return round(float(value) * 2.471054, 2)
+
+
+def temperature_delta_for(value: float | Decimal | None, unit_system: UnitSystem) -> float | None:
+    """Convert a temperature difference (e.g. degree days); unlike a reading it has no offset."""
+    if value is None:
+        return None
+    if unit_system == UnitSystem.IMPERIAL:
+        return round(float(value) * 9 / 5, 2)
+    return float(value)

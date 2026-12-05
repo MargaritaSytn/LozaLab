@@ -22,6 +22,7 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.core.config import get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -97,6 +98,30 @@ class Api:
             f"/api/v1/farms/{farm_id}/members", json={"email": email, "role": role}, headers=headers
         )
         assert response.status_code == 201, response.text
+
+    def node(
+        self, headers: dict[str, str], farm_id: str, plot_id: str, serial: str = "VN-0001"
+    ) -> dict:
+        """Register a node on a plot; the response contains the one-time device key."""
+        body = {"serial_number": serial, "name": serial, "plot_id": plot_id}
+        response = self.client.post(f"/api/v1/farms/{farm_id}/nodes", json=body, headers=headers)
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def upload(self, node: dict, readings: list[dict]) -> dict:
+        """Send readings as the node itself, in batches of the allowed size."""
+        url = f"/api/v1/nodes/{node['node']['id']}/measurements:batch"
+        result: dict = {}
+        size = get_settings().max_batch_size
+        for first in range(0, len(readings), size):
+            response = self.client.post(
+                url,
+                json={"measurements": readings[first : first + size]},
+                headers={"X-Device-Key": node["device_key"]},
+            )
+            assert response.status_code == 200, response.text
+            result = response.json()
+        return result
 
 
 @pytest.fixture
