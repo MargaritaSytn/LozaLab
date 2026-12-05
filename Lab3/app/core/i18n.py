@@ -95,6 +95,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Високий пріоритет: {task} на ділянці {plot}, перевірити протягом 24 год",
         "en": "High priority: {task} on plot {plot}, inspect within 24 h",
     },
+    "route_not_planned": {
+        "uk": "Змінювати порядок можна лише в запланованому обході",
+        "en": "Only a planned route can be reordered",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",

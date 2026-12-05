@@ -15,7 +15,14 @@ from app.models import (
     TaskStatusHistory,
     User,
 )
-from app.models.enums import EventStatus, FarmRole, TaskSource, TaskStatus
+from app.models.enums import (
+    EventStatus,
+    FarmRole,
+    RouteStatus,
+    TaskPriority,
+    TaskSource,
+    TaskStatus,
+)
 from app.repositories.entities import (
     EventRepository,
     PlotRepository,
@@ -34,6 +41,7 @@ from app.schemas.work import (
     TaskUpdate,
 )
 from app.services.access import AccessService
+from app.services.route_planner import Point, Stop, path_length, plan_route
 
 # Allowed status transitions of an inspection task (finite state machine).
 TASK_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
@@ -46,6 +54,8 @@ TASK_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
     TaskStatus.CLOSED: frozenset(),
     TaskStatus.CANCELLED: frozenset(),
 }
+
+DISTANCE_DIGITS = 2
 
 # Field inspectors may start and close tasks; planning and cancelling need an agronomist.
 INSPECTOR_TARGETS = frozenset({TaskStatus.IN_PROGRESS, TaskStatus.CLOSED})
@@ -237,6 +247,7 @@ class RouteService:
         self.db = db
         self.routes = RouteRepository(db)
         self.tasks = TaskRepository(db)
+        self.plots = PlotRepository(db)
         self.access = AccessService(db)
 
     def list_routes(
@@ -287,6 +298,38 @@ class RouteService:
         self.access.require(user, route.farm_id, FarmRole.AGRONOMIST)
         self.routes.delete(route)
         self.db.commit()
+
+    def optimize_route(
+        self, user: User, route_id: uuid.UUID, start: Point | None
+    ) -> tuple[InspectionRoute, float, list[int]]:
+        """Reorder the stops of a planned round (BL-7).
+
+        Returns the route, its length in kilometres and the tasks that could
+        not be placed because their plot has no centre.
+        """
+        route = self._load(route_id)
+        self.access.require(user, route.farm_id, FarmRole.AGRONOMIST)
+        if route.status != RouteStatus.PLANNED:
+            raise AppError("route_not_planned", status_code=409)
+        tasks = sorted(
+            (self.tasks.get(stop.task_id) for stop in route.stops),
+            key=lambda task: task.priority_score,
+            reverse=True,  # without a start point the most urgent plot comes first
+        )
+        located, unplaced = [], []
+        for task in tasks:
+            plot = self.plots.get(task.plot_id)
+            if plot.centroid_lat is None or plot.centroid_lon is None:
+                unplaced.append(task.id)
+                continue
+            point = (float(plot.centroid_lat), float(plot.centroid_lon))
+            critical = task.priority_level == TaskPriority.CRITICAL
+            located.append(Stop(task_id=task.id, point=point, critical=critical))
+        ordered = plan_route(located, start)
+        self._set_stops(route, [stop.task_id for stop in ordered] + unplaced)
+        self.db.commit()
+        points = ([start] if start else []) + [stop.point for stop in ordered]
+        return route, round(path_length(points), DISTANCE_DIGITS), unplaced
 
     def _set_stops(self, route: InspectionRoute, task_ids: list[int]) -> None:
         """Replace the stops of a route keeping the given order; tasks must belong to the farm."""

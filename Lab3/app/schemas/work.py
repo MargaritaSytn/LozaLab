@@ -3,9 +3,9 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.models.enums import (
     EventStatus,
@@ -203,6 +203,25 @@ class RouteUpdate(BaseModel):
     task_ids: list[int] | None = Field(default=None, min_length=1, max_length=100)
 
 
+class RouteOptimizeRequest(BaseModel):
+    """Optional start of the round, e.g. the farm office; by default the most urgent plot."""
+
+    start_latitude: float | None = Field(default=None, ge=-90, le=90)
+    start_longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def check_both_or_none(self) -> Self:
+        if (self.start_latitude is None) != (self.start_longitude is None):
+            raise ValueError("start_latitude and start_longitude go together")
+        return self
+
+    @property
+    def start(self) -> tuple[float, float] | None:
+        if self.start_latitude is None or self.start_longitude is None:
+            return None
+        return self.start_latitude, self.start_longitude
+
+
 class RouteStopRead(ORMModel):
     task_id: int
     stop_order: int
@@ -218,3 +237,11 @@ class RouteRead(ORMModel):
     created_by: uuid.UUID | None
     created_at: datetime
     stops: list[RouteStopRead]
+
+
+class RouteOptimization(BaseModel):
+    route: RouteRead
+    distance_km: float = Field(description="Length of the round between plot centres")
+    unplaced_task_ids: list[int] = Field(
+        description="Tasks of plots without a contour; they stay at the end of the round"
+    )

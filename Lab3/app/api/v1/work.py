@@ -17,6 +17,8 @@ from app.schemas.work import (
     InspectionUpdate,
     PhotoRead,
     RouteCreate,
+    RouteOptimization,
+    RouteOptimizeRequest,
     RouteRead,
     RouteUpdate,
     RuleCreate,
@@ -193,6 +195,25 @@ def update_route(
     route_id: uuid.UUID, data: RouteUpdate, user: CurrentUser, db: DbSession
 ) -> RouteRead:
     return RouteRead.model_validate(RouteService(db).update_route(user, route_id, data))
+
+
+@router.post(
+    "/routes/{route_id}:optimize",
+    response_model=RouteOptimization,
+    tags=["routes"],
+    summary="Reorder a planned round: critical tasks first, then nearest neighbour with 2-opt",
+)
+def optimize_route(
+    route_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+    data: RouteOptimizeRequest | None = None,
+) -> RouteOptimization:
+    start = data.start if data else None
+    route, distance_km, unplaced = RouteService(db).optimize_route(user, route_id, start)
+    return RouteOptimization(
+        route=RouteRead.model_validate(route), distance_km=distance_km, unplaced_task_ids=unplaced
+    )
 
 
 @router.delete("/routes/{route_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["routes"])
