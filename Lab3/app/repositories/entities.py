@@ -287,6 +287,9 @@ class InspectionRepository(BaseRepository[Inspection]):
 class PhotoRepository(BaseRepository[Photo]):
     model = Photo
 
+    def all_storage_keys(self) -> list[str]:
+        return list(self.db.scalars(select(Photo.storage_key).order_by(Photo.storage_key)))
+
 
 class RouteRepository(BaseRepository[InspectionRoute]):
     model = InspectionRoute

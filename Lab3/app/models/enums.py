@@ -108,6 +108,8 @@ class AuditAction(StrEnum):
     ADMIN_REVOKED = "admin_revoked"
     PROCESSING_RUN = "processing_run"
     SETTINGS_CHANGED = "settings_changed"
+    BACKUP_CREATED = "backup_created"
+    BACKUP_RESTORED = "backup_restored"
 
 
 def db_enum(enum_cls: type[StrEnum], name: str) -> SqlEnum:

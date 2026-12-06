@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 14
 
     media_root: str = "./media"
+    backup_root: str = "./backups"
     max_photo_size_mb: int = 10
     allowed_photo_types: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
 

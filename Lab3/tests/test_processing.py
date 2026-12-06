@@ -62,6 +62,7 @@ def test_worker_loop_stops_on_signal(monkeypatch):
         stop.set()  # as if SIGTERM arrived during the pass
 
     monkeypatch.setattr(worker, "run_once", fake_pass)
+    monkeypatch.setattr(worker, "back_up_if_due", lambda: None)
     worker.run_forever(stop, interval_s=lambda: 3600)
     assert passes == [1]
 

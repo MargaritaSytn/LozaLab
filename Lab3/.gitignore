@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .env
 media/
+backups/
 .pytest_cache/
 .ruff_cache/
 .venv/

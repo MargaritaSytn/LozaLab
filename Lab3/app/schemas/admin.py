@@ -125,6 +125,9 @@ class SystemSettingsValues(BaseModel):
     repeat_severity_rise: float = Field(
         default=0.3, ge=0, le=1, description="BL-6: severity rise that still raises a task"
     )
+    backup_retention_days: int = Field(
+        default=30, ge=1, le=365, description="Older backups are deleted automatically"
+    )
     rule_templates: list[RuleTemplate] = Field(min_length=1)
 
     @field_validator("notification_levels")
@@ -144,3 +147,16 @@ class SystemSettingsValues(BaseModel):
 class SystemSettingsRead(SystemSettingsValues):
     updated_at: datetime | None
     updated_by: uuid.UUID | None
+
+
+class BackupRead(BaseModel):
+    name: str
+    created_at: datetime
+    size_bytes: int
+
+
+class RestoreRead(BaseModel):
+    name: str
+    tables: dict[str, int] = Field(description="Restored rows per table")
+    photos: int
+    safety_backup: str = Field(description="Backup of the state just before the restore")

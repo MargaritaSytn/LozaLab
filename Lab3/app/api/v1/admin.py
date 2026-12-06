@@ -3,17 +3,20 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Response, status
+from fastapi.responses import FileResponse
 from pydantic import AwareDatetime
 
-from app.api.deps import AdminUser, DbSession, Page, RequestLocale, set_total
+from app.api.deps import AdminUser, DbSession, Page, RequestLocale, Storage, set_total
 from app.models.enums import AuditAction
 from app.schemas.admin import (
     AdminFarmRead,
     AdminUserRead,
     AdminUserUpdate,
     AuditEntryRead,
+    BackupRead,
     FarmProcessingRead,
+    RestoreRead,
     SystemSettingsRead,
     SystemSettingsValues,
     SystemStats,
@@ -22,6 +25,7 @@ from app.schemas.admin import (
 from app.schemas.common import ERROR_RESPONSES
 from app.services.admin_service import AdminService, UserFilter
 from app.services.audit_service import AuditService
+from app.services.backup_service import BackupInfo, BackupService
 from app.services.settings_service import SettingsService
 
 router = APIRouter(prefix="/admin", responses=ERROR_RESPONSES, tags=["admin"])
@@ -126,3 +130,48 @@ def replace_settings(
     data: SystemSettingsValues, admin: AdminUser, db: DbSession
 ) -> SystemSettingsRead:
     return SettingsService(db).replace(admin, data)
+
+
+def _backup_read(info: BackupInfo) -> BackupRead:
+    return BackupRead(name=info.name, created_at=info.created_at, size_bytes=info.size_bytes)
+
+
+@router.post(
+    "/backups",
+    response_model=BackupRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Back up all data and photos now",
+)
+def create_backup(admin: AdminUser, db: DbSession, storage: Storage) -> BackupRead:
+    return _backup_read(BackupService(db, storage).create(admin.id))
+
+
+@router.get("/backups", response_model=list[BackupRead], summary="Stored backups, newest first")
+def list_backups(_admin: AdminUser, db: DbSession, storage: Storage) -> list[BackupRead]:
+    return [_backup_read(info) for info in BackupService(db, storage).list_backups()]
+
+
+@router.get(
+    "/backups/{name}",
+    response_class=FileResponse,
+    summary="Download a backup archive",
+    responses={200: {"content": {"application/zip": {}}}},
+)
+def download_backup(name: str, _admin: AdminUser, db: DbSession, storage: Storage) -> FileResponse:
+    path = BackupService(db, storage).path_of(name)
+    return FileResponse(path, media_type="application/zip", filename=name)
+
+
+@router.post(
+    "/backups/{name}:restore",
+    response_model=RestoreRead,
+    summary="Replace all data with a backup; the current state is backed up first",
+)
+def restore_backup(name: str, admin: AdminUser, db: DbSession, storage: Storage) -> RestoreRead:
+    report = BackupService(db, storage).restore(admin, name)
+    return RestoreRead(
+        name=report.name,
+        tables=report.tables,
+        photos=report.photos,
+        safety_backup=report.safety_backup,
+    )

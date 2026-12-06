@@ -15,6 +15,7 @@ TEST_DB_URL = os.environ.get(
 os.environ["VCMS_DATABASE_URL"] = TEST_DB_URL
 os.environ["VCMS_JWT_SECRET"] = "secret-used-only-by-automated-tests"
 os.environ["VCMS_MEDIA_ROOT"] = tempfile.mkdtemp(prefix="vcms-media-")
+os.environ["VCMS_BACKUP_ROOT"] = tempfile.mkdtemp(prefix="vcms-backups-")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

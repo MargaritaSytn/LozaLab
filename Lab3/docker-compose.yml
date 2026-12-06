@@ -17,10 +17,12 @@ services:
       VCMS_DATABASE_URL: postgresql+psycopg://vcms:vcms@db:5432/vcms
       VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:?set VCMS_JWT_SECRET in .env}
       VCMS_MEDIA_ROOT: /srv/media
+      VCMS_BACKUP_ROOT: /srv/backups
     ports:
       - "8000:8000"
     volumes:
       - media:/srv/media
+      - backups:/srv/backups
     depends_on:
       db:
         condition: service_healthy
@@ -30,9 +32,15 @@ services:
     environment:
       VCMS_DATABASE_URL: postgresql+psycopg://vcms:vcms@db:5432/vcms
       VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:?set VCMS_JWT_SECRET in .env}
+      VCMS_MEDIA_ROOT: /srv/media
+      VCMS_BACKUP_ROOT: /srv/backups
+    volumes:
+      - media:/srv/media
+      - backups:/srv/backups
     depends_on:
       api:
         condition: service_started
 volumes:
   pgdata:
   media:
+  backups:

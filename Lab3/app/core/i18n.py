@@ -163,6 +163,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Для господарства вже сформовано {limit} підсумків за останню добу",
         "en": "The farm has already requested {limit} summaries in the last 24 hours",
     },
+    "backup_damaged": {
+        "uk": "Файл резервної копії пошкоджено, відновлення скасовано",
+        "en": "The backup file is damaged, the restore was cancelled",
+    },
+    "backup_incompatible": {
+        "uk": "Резервна копія створена для іншої версії схеми бази даних ({revision})",
+        "en": "The backup was made for another database schema version ({revision})",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",
@@ -171,6 +179,7 @@ MESSAGES: dict[str, dict[str, str]] = {
 
 ENTITY_NAMES: dict[str, dict[str, str]] = {
     "user": {"uk": "Користувач", "en": "User"},
+    "backup": {"uk": "Резервна копія", "en": "Backup"},
     "farm": {"uk": "Господарство", "en": "Farm"},
     "member": {"uk": "Учасник господарства", "en": "Farm member"},
     "plot": {"uk": "Ділянка", "en": "Plot"},

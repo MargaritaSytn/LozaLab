@@ -18,10 +18,13 @@ from types import FrameType
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.config import get_settings
 from app.core.security import utc_now
 from app.db.session import SessionLocal
+from app.services.backup_service import BackupService
 from app.services.processing_service import FarmProcessingReport, ProcessingService
 from app.services.settings_service import SettingsService, default_settings
+from app.services.storage import LocalFileStorage
 
 logger = logging.getLogger("worker")
 SECONDS_PER_MINUTE = 60
@@ -43,6 +46,16 @@ def run_once() -> list[FarmProcessingReport]:
     return reports
 
 
+def back_up_if_due() -> None:
+    """The daily backup is made by the worker, so it does not depend on anyone's request."""
+    with SessionLocal() as db:
+        backup = BackupService(db, LocalFileStorage(get_settings().media_root)).back_up_if_due(
+            utc_now()
+        )
+    if backup is not None:
+        logger.info("Backup %s created", backup.name)
+
+
 def current_interval_s() -> float:
     """Pause before the next pass, read every time so that a changed setting applies at once."""
     try:
@@ -59,8 +72,9 @@ def run_forever(stop: threading.Event, interval_s: Callable[[], float]) -> None:
     while not stop.is_set():
         try:
             run_once()
-        except SQLAlchemyError:
-            # E.g. the database is restarting or not migrated yet; try again next time.
+            back_up_if_due()
+        except (SQLAlchemyError, OSError):
+            # E.g. the database is restarting or the disk is full; try again next time.
             logger.exception("Processing pass failed")
         stop.wait(interval_s())
 
