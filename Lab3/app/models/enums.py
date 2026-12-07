@@ -110,6 +110,10 @@ class AuditAction(StrEnum):
     SETTINGS_CHANGED = "settings_changed"
     BACKUP_CREATED = "backup_created"
     BACKUP_RESTORED = "backup_restored"
+    FARM_EXPORTED = "farm_exported"
+    FARM_IMPORTED = "farm_imported"
+    PERSONAL_DATA_EXPORTED = "personal_data_exported"
+    USER_DELETED = "user_deleted"
 
 
 def db_enum(enum_cls: type[StrEnum], name: str) -> SqlEnum:

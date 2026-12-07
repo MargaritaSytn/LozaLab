@@ -11,6 +11,7 @@ from app.api.v1 import (
     admin,
     analytics,
     auth,
+    exchange,
     farms,
     nodes,
     notifications,
@@ -51,6 +52,7 @@ OPENAPI_TAGS = [
     {"name": "photos", "description": "Vine photos"},
     {"name": "summaries", "description": "Condition summaries with references and draft tasks"},
     {"name": "notifications", "description": "In-app notifications about urgent inspections"},
+    {"name": "exchange", "description": "Export and import of farm data (JSON, GeoJSON, CSV)"},
     {"name": "admin", "description": "System administration (system administrators only)"},
     {"name": "system", "description": "Service status"},
 ]
@@ -90,7 +92,8 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
 
-    for module in (auth, farms, nodes, analytics, work, summaries, notifications, admin):
+    modules = (auth, farms, nodes, analytics, work, summaries, notifications, exchange, admin)
+    for module in modules:
         app.include_router(module.router, prefix=settings.api_prefix)
 
     @app.get(

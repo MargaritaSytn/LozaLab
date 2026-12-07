@@ -150,6 +150,21 @@ class FarmService:
             raise ConflictError("last_owner")
 
 
+def plot_geometry_fields(contour: dict[str, Any] | None, area_ha: Decimal | None) -> dict[str, Any]:
+    """Derive centroid (and area, when not given) from the outer ring of the contour."""
+    if not contour:
+        return {"centroid_lat": None, "centroid_lon": None}
+    outer_ring = contour["coordinates"][0]
+    lat, lon = ring_centroid(outer_ring)
+    fields: dict[str, Any] = {
+        "centroid_lat": Decimal(f"{lat:.6f}"),
+        "centroid_lon": Decimal(f"{lon:.6f}"),
+    }
+    if area_ha is None:
+        fields["area_ha"] = Decimal(f"{ring_area_ha(outer_ring):.2f}")
+    return fields
+
+
 class PlotService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -174,7 +189,7 @@ class PlotService:
     def create_plot(self, user: User, farm_id: uuid.UUID, data: PlotCreate) -> Plot:
         self.access.require(user, farm_id, FarmRole.AGRONOMIST)
         values = data.model_dump()
-        values.update(self._geometry_fields(values.get("contour"), data.area_ha))
+        values.update(plot_geometry_fields(values.get("contour"), data.area_ha))
         plot = self.plots.add(Plot(farm_id=farm_id, **values))
         self.db.commit()
         return plot
@@ -185,7 +200,7 @@ class PlotService:
         changes = data.model_dump(exclude_unset=True)
         if "contour" in changes:
             changes.update(
-                self._geometry_fields(changes["contour"], changes.get("area_ha", plot.area_ha))
+                plot_geometry_fields(changes["contour"], changes.get("area_ha", plot.area_ha))
             )
         self.plots.update(plot, changes)
         self.db.commit()
@@ -202,18 +217,3 @@ class PlotService:
         if plot is None:
             raise NotFoundError("plot")
         return plot
-
-    @staticmethod
-    def _geometry_fields(contour: dict[str, Any] | None, area_ha: Decimal | None) -> dict[str, Any]:
-        """Derive centroid (and area, when not given) from the outer ring of the contour."""
-        if not contour:
-            return {"centroid_lat": None, "centroid_lon": None}
-        outer_ring = contour["coordinates"][0]
-        lat, lon = ring_centroid(outer_ring)
-        fields: dict[str, Any] = {
-            "centroid_lat": Decimal(f"{lat:.6f}"),
-            "centroid_lon": Decimal(f"{lon:.6f}"),
-        }
-        if area_ha is None:
-            fields["area_ha"] = Decimal(f"{ring_area_ha(outer_ring):.2f}")
-        return fields

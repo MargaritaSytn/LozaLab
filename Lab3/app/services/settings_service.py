@@ -5,7 +5,6 @@ takes effect on the next request or the next pass of the worker without
 restarting anything.
 """
 
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -16,7 +15,7 @@ from app.repositories.entities import SystemSettingRepository
 from app.schemas.admin import RuleTemplate, SystemSettingsRead, SystemSettingsValues
 from app.services.audit_service import AuditService
 from app.services.default_rules import DEFAULT_RULES
-from app.services.rule_params import PARAMS_BY_CODE
+from app.services.rule_params import rule_params_issue
 
 
 def default_settings() -> SystemSettingsValues:
@@ -31,14 +30,9 @@ def check_rule_templates(templates: list[RuleTemplate]) -> None:
     copied into every new farm, so it is refused before it is saved.
     """
     for template in templates:
-        params_model = PARAMS_BY_CODE.get(template.code)
-        if params_model is None:
-            raise AppError("rule_template_invalid", 422, rule=template.code, field="code")
-        try:
-            params_model.model_validate(template.params)
-        except ValidationError as error:
-            field = ".".join(str(part) for part in error.errors()[0]["loc"])
-            raise AppError("rule_template_invalid", 422, rule=template.code, field=field) from error
+        field = rule_params_issue(template.code, template.params)
+        if field is not None:
+            raise AppError("rule_template_invalid", 422, rule=template.code, field=field)
 
 
 def changed_fields(before: SystemSettingsValues, after: SystemSettingsValues) -> list[str]:

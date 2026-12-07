@@ -6,9 +6,9 @@ broken parameters is skipped instead of failing the whole processing run.
 """
 
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.models.enums import Metric
 
@@ -87,3 +87,15 @@ PARAMS_BY_CODE: dict[str, type[BaseModel]] = {
     "R-08": SeasonalDeviationParams,
     "R-09": NodeFaultParams,
 }
+
+
+def rule_params_issue(code: str, params: dict[str, Any]) -> str | None:
+    """The first invalid field of a rule's parameters, ``"code"`` for an unknown rule, or None."""
+    params_model = PARAMS_BY_CODE.get(code)
+    if params_model is None:
+        return "code"
+    try:
+        params_model.model_validate(params)
+    except ValidationError as error:
+        return ".".join(str(part) for part in error.errors()[0]["loc"])
+    return None

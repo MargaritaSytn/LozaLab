@@ -5,7 +5,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import FileResponse
-from pydantic import AwareDatetime
 
 from app.api.deps import AdminUser, DbSession, Page, RequestLocale, Storage, set_total
 from app.models.enums import AuditAction
@@ -22,7 +21,7 @@ from app.schemas.admin import (
     SystemStats,
     UserSort,
 )
-from app.schemas.common import ERROR_RESPONSES
+from app.schemas.common import ERROR_RESPONSES, AwareDatetime
 from app.services.admin_service import AdminService, UserFilter
 from app.services.audit_service import AuditService
 from app.services.backup_service import BackupInfo, BackupService

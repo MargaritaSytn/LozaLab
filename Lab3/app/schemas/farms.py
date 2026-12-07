@@ -75,7 +75,9 @@ class GeoJsonPolygon(BaseModel):
         return rings
 
 
-class PlotCreate(BaseModel):
+class PlotAttributes(BaseModel):
+    """Everything about a plot except its contour (the ``properties`` of a GeoJSON feature)."""
+
     code: str = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=150)
     grape_variety: str | None = Field(default=None, max_length=100)
@@ -84,6 +86,9 @@ class PlotCreate(BaseModel):
     importance_factor: Decimal = Field(
         default=Decimal("1.00"), ge=Decimal("0.8"), le=Decimal("1.2")
     )
+
+
+class PlotCreate(PlotAttributes):
     contour: GeoJsonPolygon | None = None
 
 

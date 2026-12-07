@@ -171,6 +171,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "uk": "Резервна копія створена для іншої версії схеми бази даних ({revision})",
         "en": "The backup was made for another database schema version ({revision})",
     },
+    "rule_params_invalid": {
+        "uk": "Правило {rule} має невірні параметри: {field}",
+        "en": "Rule {rule} has invalid parameters: {field}",
+    },
+    "import_unknown_plot": {
+        "uk": "Правило посилається на ділянку {plot}, якої немає в господарстві",
+        "en": "A rule refers to plot {plot}, which the farm does not have",
+    },
+    "account_last_owner": {
+        "uk": "Спочатку призначте іншого власника або видаліть господарство: {farms}",
+        "en": "First appoint another owner or delete the farm: {farms}",
+    },
+    "last_admin": {
+        "uk": "Це єдиний адміністратор системи; спочатку призначте іншого",
+        "en": "This is the only system administrator; appoint another one first",
+    },
     "period_invalid": {
         "uk": "Початок періоду має бути раніше кінця, а період не довшим за {max_days} діб",
         "en": "The period must start before it ends and last at most {max_days} days",

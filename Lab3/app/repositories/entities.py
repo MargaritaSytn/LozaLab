@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import aliased
 
 from app.models import (
     AuditLog,
@@ -40,6 +41,10 @@ PENDING_TASK_STATUSES = (TaskStatus.DRAFT, *OPEN_TASK_STATUSES)
 class AuditRepository(BaseRepository[AuditLog]):
     model = AuditLog
 
+    def forget_addresses(self, user_id: Any) -> None:
+        """An IP address is personal data; the entries themselves stay for accountability."""
+        self.db.execute(update(AuditLog).where(AuditLog.user_id == user_id).values(ip_address=None))
+
 
 class UserRepository(BaseRepository[User]):
     model = User
@@ -62,6 +67,9 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
             .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
             .values(revoked_at=when)
         )
+
+    def delete_for_user(self, user_id: Any) -> None:
+        self.db.execute(delete(RefreshToken).where(RefreshToken.user_id == user_id))
 
 
 class FarmRepository(BaseRepository[Farm]):
@@ -99,6 +107,29 @@ class MemberRepository(BaseRepository[FarmMember]):
         )
         return [(member, user) for member, user in self.db.execute(query)]
 
+    def farms_with_only_owner(self, user_id: Any) -> list[str]:
+        """Names of farms where the user is the single owner (they would lose their owner)."""
+        other = aliased(FarmMember)
+        other_owner = (
+            select(other.user_id)
+            .where(
+                other.farm_id == FarmMember.farm_id,
+                other.role == FarmRole.OWNER,
+                other.user_id != user_id,
+            )
+            .exists()
+        )
+        query = (
+            select(Farm.name)
+            .join(FarmMember, FarmMember.farm_id == Farm.id)
+            .where(FarmMember.user_id == user_id, FarmMember.role == FarmRole.OWNER, ~other_owner)
+            .order_by(Farm.name)
+        )
+        return list(self.db.scalars(query))
+
+    def delete_for_user(self, user_id: Any) -> None:
+        self.db.execute(delete(FarmMember).where(FarmMember.user_id == user_id))
+
 
 class PlotRepository(BaseRepository[Plot]):
     model = Plot
@@ -113,6 +144,23 @@ class NodeRepository(BaseRepository[SensorNode]):
 
 class MeasurementRepository(BaseRepository[Measurement]):
     model = Measurement
+
+    def for_farm(
+        self, farm_id: Any, start: datetime, end: datetime
+    ) -> list[tuple[Measurement, str, str | None]]:
+        """Readings of all nodes of a farm with the node serial and the plot code."""
+        query = (
+            select(Measurement, SensorNode.serial_number, Plot.code)
+            .join(SensorNode, SensorNode.id == Measurement.node_id)
+            .outerjoin(Plot, Plot.id == SensorNode.plot_id)
+            .where(
+                SensorNode.farm_id == farm_id,
+                Measurement.measured_at >= start,
+                Measurement.measured_at < end,
+            )
+            .order_by(Measurement.measured_at, SensorNode.serial_number)
+        )
+        return [(row, serial, plot) for row, serial, plot in self.db.execute(query)]
 
     def insert_ignoring_duplicates(self, rows: Sequence[dict[str, Any]]) -> list[int]:
         """Bulk insert readings; rows whose (node_id, seq_no) already exist are skipped.
@@ -163,6 +211,12 @@ class MeasurementRepository(BaseRepository[Measurement]):
 class RuleRepository(BaseRepository[Rule]):
     model = Rule
 
+    def find(self, farm_id: Any, code: str, plot_id: Any | None) -> Rule | None:
+        """The farm-wide rule (``plot_id`` None) or the plot override with this code."""
+        plot_condition = Rule.plot_id.is_(None) if plot_id is None else Rule.plot_id == plot_id
+        query = select(Rule).where(Rule.farm_id == farm_id, Rule.code == code, plot_condition)
+        return self.db.scalars(query.order_by(Rule.created_at)).first()
+
     def enabled_for_plot(self, farm_id: Any, plot_id: Any) -> list[Rule]:
         """Enabled farm-wide rules and rules of the given plot."""
         return self.list(
@@ -208,6 +262,17 @@ class EventRepository(BaseRepository[ConditionEvent]):
 
 class TaskRepository(BaseRepository[InspectionTask]):
     model = InspectionTask
+
+    def unassign_open(self, user_id: Any) -> None:
+        """Open tasks of a person who left go back to the pool to be assigned again."""
+        self.db.execute(
+            update(InspectionTask)
+            .where(
+                InspectionTask.assignee_id == user_id,
+                InspectionTask.status.in_(OPEN_TASK_STATUSES),
+            )
+            .values(assignee_id=None)
+        )
 
     def list_by_urgency(
         self, *conditions: ColumnElement[bool], limit: int, offset: int
@@ -267,6 +332,9 @@ class TaskRepository(BaseRepository[InspectionTask]):
 
 class NotificationRepository(BaseRepository[Notification]):
     model = Notification
+
+    def delete_for_user(self, user_id: Any) -> None:
+        self.db.execute(delete(Notification).where(Notification.user_id == user_id))
 
 
 class SummaryRepository(BaseRepository[Summary]):
