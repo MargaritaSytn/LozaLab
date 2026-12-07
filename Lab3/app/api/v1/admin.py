@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import AdminUser, DbSession, Page, RequestLocale, Storage, set_total
+from app.core.security import utc_now
 from app.models.enums import AuditAction
 from app.schemas.admin import (
     AdminFarmRead,
@@ -15,6 +16,7 @@ from app.schemas.admin import (
     AuditEntryRead,
     BackupRead,
     FarmProcessingRead,
+    NodeKeyRead,
     RestoreRead,
     SystemSettingsRead,
     SystemSettingsValues,
@@ -103,6 +105,15 @@ def audit_log(
     )
     set_total(response, total)
     return [AuditEntryRead.model_validate(entry) for entry in items]
+
+
+@router.get(
+    "/node-keys",
+    response_model=list[NodeKeyRead],
+    summary="Age of device keys of all nodes, oldest first",
+)
+def node_keys(_admin: AdminUser, db: DbSession, only_due: bool = False) -> list[NodeKeyRead]:
+    return AdminService(db).node_key_report(utc_now(), only_due)
 
 
 @router.post(

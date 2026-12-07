@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, or_
 from sqlalchemy.orm import Session
@@ -11,11 +12,12 @@ from app.core.security import utc_now
 from app.models import User
 from app.models.enums import AuditAction
 from app.repositories.admin import SystemStatsRepository
-from app.repositories.entities import RefreshTokenRepository, UserRepository
-from app.schemas.admin import AdminFarmRead, AdminUserUpdate, SystemStats, UserSort
+from app.repositories.entities import NodeRepository, RefreshTokenRepository, UserRepository
+from app.schemas.admin import AdminFarmRead, AdminUserUpdate, NodeKeyRead, SystemStats, UserSort
 from app.services.audit_service import AuditService
 from app.services.farm_service import COLLATIONS
 from app.services.processing_service import FarmProcessingReport, ProcessingService
+from app.services.settings_service import SettingsService
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class AdminService:
         self.users = UserRepository(db)
         self.tokens = RefreshTokenRepository(db)
         self.stats = SystemStatsRepository(db)
+        self.nodes = NodeRepository(db)
         self.audit = AuditService(db)
 
     def list_users(
@@ -121,6 +124,32 @@ class AdminService:
 
     def system_stats(self) -> SystemStats:
         return SystemStats(**self.stats.snapshot(utc_now()))
+
+    def node_key_report(self, now: datetime, only_due: bool) -> list[NodeKeyRead]:
+        """IR-18: device keys older than the limit from the settings should be rotated.
+
+        A key never changes on its own, so the older it is, the longer a leaked
+        key could have been used; a revoked key (none) also needs attention.
+        """
+        max_age = SettingsService(self.db).current().node_key_max_age_days
+        report = []
+        for node, farm_name in self.nodes.with_farm_names():
+            age = (now - node.key_issued_at).days if node.key_issued_at else None
+            due = age is None or age >= max_age
+            if only_due and not due:
+                continue
+            report.append(
+                NodeKeyRead(
+                    node_id=node.id,
+                    farm_id=node.farm_id,
+                    farm_name=farm_name,
+                    serial_number=node.serial_number,
+                    key_issued_at=node.key_issued_at,
+                    key_age_days=age,
+                    rotation_due=due,
+                )
+            )
+        return report
 
     def run_processing(self, admin: User) -> list[FarmProcessingReport]:
         """Start the processing chain now instead of waiting for the worker."""

@@ -125,6 +125,9 @@ class SystemSettingsValues(BaseModel):
     repeat_severity_rise: float = Field(
         default=0.3, ge=0, le=1, description="BL-6: severity rise that still raises a task"
     )
+    node_key_max_age_days: int = Field(
+        default=180, ge=1, le=3650, description="Older device keys are reported for rotation"
+    )
     backup_retention_days: int = Field(
         default=30, ge=1, le=365, description="Older backups are deleted automatically"
     )
@@ -160,3 +163,15 @@ class RestoreRead(BaseModel):
     tables: dict[str, int] = Field(description="Restored rows per table")
     photos: int
     safety_backup: str = Field(description="Backup of the state just before the restore")
+
+
+class NodeKeyRead(BaseModel):
+    """Age of a node's device key; a missing key means it was revoked."""
+
+    node_id: uuid.UUID
+    farm_id: uuid.UUID
+    farm_name: str
+    serial_number: str
+    key_issued_at: datetime | None
+    key_age_days: int | None
+    rotation_due: bool

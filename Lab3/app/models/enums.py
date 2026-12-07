@@ -102,6 +102,7 @@ class AuditAction(StrEnum):
     MEMBER_ROLE_CHANGED = "member_role_changed"
     MEMBER_REMOVED = "member_removed"
     NODE_KEY_ROTATED = "node_key_rotated"
+    NODE_KEY_REVOKED = "node_key_revoked"
     USER_BLOCKED = "user_blocked"
     USER_UNBLOCKED = "user_unblocked"
     ADMIN_GRANTED = "admin_granted"

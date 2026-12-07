@@ -90,6 +90,16 @@ def delete_node(node_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
 
 
 @router.post(
+    "/nodes/{node_id}/revoke-key",
+    response_model=NodeRead,
+    tags=["nodes"],
+    summary="Revoke the device key; the node is refused until a new key is issued",
+)
+def revoke_key(node_id: uuid.UUID, user: CurrentUser, db: DbSession) -> NodeRead:
+    return NodeRead.model_validate(NodeService(db).revoke_key(user, node_id))
+
+
+@router.post(
     "/nodes/{node_id}/rotate-key",
     response_model=NodeCredentials,
     tags=["nodes"],

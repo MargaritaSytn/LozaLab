@@ -138,6 +138,15 @@ class PlotRepository(BaseRepository[Plot]):
 class NodeRepository(BaseRepository[SensorNode]):
     model = SensorNode
 
+    def with_farm_names(self) -> list[tuple[SensorNode, str]]:
+        """All nodes of the system, oldest keys first and revoked keys before them."""
+        query = (
+            select(SensorNode, Farm.name)
+            .join(Farm, Farm.id == SensorNode.farm_id)
+            .order_by(SensorNode.key_issued_at.asc().nulls_first(), SensorNode.serial_number)
+        )
+        return [(node, farm_name) for node, farm_name in self.db.execute(query)]
+
     def get_by_serial(self, serial_number: str) -> SensorNode | None:
         return self.db.scalar(select(SensorNode).where(SensorNode.serial_number == serial_number))
 

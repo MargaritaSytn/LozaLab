@@ -101,6 +101,16 @@ class NodeService:
         self.db.commit()
         return node, device_key
 
+    def revoke_key(self, user: User, node_id: uuid.UUID) -> SensorNode:
+        """Disable a lost or stolen node at once; it works again only after a new key is issued."""
+        node = self._load(node_id)
+        self.access.require(user, node.farm_id, FarmRole.AGRONOMIST)
+        node.device_key_hash = None
+        node.key_issued_at = None
+        self.audit.record(AuditAction.NODE_KEY_REVOKED, user.id, "node", node.id)
+        self.db.commit()
+        return node
+
     def delete_node(self, user: User, node_id: uuid.UUID) -> None:
         node = self._load(node_id)
         self.access.require(user, node.farm_id, FarmRole.AGRONOMIST)
