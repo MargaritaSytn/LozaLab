@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "author": "Marharyta Sytnyk",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -115,
+      "left": 140,
+      "attrs": { "temperature": "22", "humidity": "65" }
+    },
+    { "type": "wokwi-potentiometer", "id": "soil", "top": -20, "left": -190, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "leaf", "top": 110, "left": -190, "attrs": {} },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led",
+      "top": 140,
+      "left": 190,
+      "attrs": { "value": "220" }
+    },
+    { "type": "wokwi-led", "id": "led", "top": 90, "left": 270, "attrs": { "color": "green" } },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn",
+      "top": 200,
+      "left": 190,
+      "attrs": { "color": "blue", "label": "Measure now" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "dht:SDA", "esp:D15", "green", [] ],
+    [ "soil:VCC", "esp:3V3", "red", [] ],
+    [ "soil:GND", "esp:GND.2", "black", [] ],
+    [ "soil:SIG", "esp:D34", "orange", [] ],
+    [ "leaf:VCC", "esp:3V3", "red", [] ],
+    [ "leaf:GND", "esp:GND.2", "black", [] ],
+    [ "leaf:SIG", "esp:D35", "blue", [] ],
+    [ "esp:D4", "r_led:1", "green", [] ],
+    [ "r_led:2", "led:A", "green", [] ],
+    [ "led:C", "esp:GND.1", "black", [] ],
+    [ "btn:1.l", "esp:D13", "blue", [] ],
+    [ "btn:2.l", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
