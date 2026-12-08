@@ -28,4 +28,9 @@ class UtcClock {
 // ISO 8601 in UTC, as the server expects for measured_at.
 void formatIsoUtc(int64_t epochMs, char (&out)[kIsoTimestampSize]);
 
+// Reads a UTC time such as "2026-12-08T14:05:00.123456Z" or "...+00:00" (the
+// server_time of the node configuration). Other offsets are refused: the
+// server always answers in UTC.
+bool parseIsoUtc(const char* text, int64_t& epochMs);
+
 }  // namespace loza

@@ -13,6 +13,7 @@ class WifiLink {
  public:
   WifiLink();
 
+  // The strings must outlive the link: it keeps the pointers, not copies.
   void configure(const char* ssid, const char* password, uint8_t channel);
   // Call often; returns true while the node has an IP address.
   bool update(uint32_t nowMs);

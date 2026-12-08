@@ -19,6 +19,8 @@ void WifiLink::configure(const char* ssid, const char* password, uint8_t channel
   channel_ = channel;
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
+  // Leaves the old network, if any, so the next update() connects with the new values.
+  WiFi.disconnect();
   attempting_ = false;
   retryDelayMs_ = 0;
 }

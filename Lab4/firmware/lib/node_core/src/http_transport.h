@@ -27,6 +27,9 @@ class HttpTransport {
   virtual HttpResponse postJson(const char* url, const char* deviceKey, const char* body,
                                 std::size_t bodyLength, char* response,
                                 std::size_t responseCapacity) = 0;
+
+  virtual HttpResponse get(const char* url, const char* deviceKey, char* response,
+                           std::size_t responseCapacity) = 0;
 };
 
 }  // namespace loza

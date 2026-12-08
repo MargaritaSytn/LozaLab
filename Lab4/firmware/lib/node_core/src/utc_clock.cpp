@@ -1,6 +1,8 @@
 #include "utc_clock.h"
 
+#include <cctype>
 #include <cstdio>
+#include <cstring>
 
 namespace loza {
 
@@ -38,6 +40,47 @@ CivilDate civilFromDays(int64_t days) {
   return {year, month, day};
 }
 
+// The inverse of civilFromDays, from the same publication.
+int64_t daysFromCivil(int64_t year, unsigned month, unsigned day) {
+  year -= month <= 2 ? 1 : 0;
+  const int64_t era = (year >= 0 ? year : year - 399) / 400;
+  const auto yearOfEra = static_cast<unsigned>(year - era * 400);
+  const unsigned dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+  const unsigned dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+  return era * kDaysPerEra + static_cast<int64_t>(dayOfEra) - kDaysFrom0000March1To1970;
+}
+
+constexpr unsigned kMonthsPerYear = 12;
+constexpr unsigned kMaxDayOfMonth = 31;
+constexpr int kHoursPerDay = 24;
+constexpr int kMinutesPerHour = 60;
+constexpr int kMillisecondDigits = 3;
+
+bool isUtcSuffix(const char* text) {
+  return std::strcmp(text, "Z") == 0 || std::strcmp(text, "+00:00") == 0;
+}
+
+// Reads ".123456" into milliseconds and returns the position after the digits.
+const char* readFraction(const char* text, int64_t& milliseconds) {
+  milliseconds = 0;
+  if (*text != '.') {
+    return text;
+  }
+  ++text;
+  int digits = 0;
+  while (std::isdigit(static_cast<unsigned char>(*text))) {
+    if (digits < kMillisecondDigits) {
+      milliseconds = milliseconds * 10 + (*text - '0');
+    }
+    ++digits;
+    ++text;
+  }
+  for (; digits < kMillisecondDigits; ++digits) {
+    milliseconds *= 10;
+  }
+  return text;
+}
+
 int64_t floorDiv(int64_t value, int64_t divisor) {
   const int64_t quotient = value / divisor;
   return (value % divisor != 0 && value < 0) ? quotient - 1 : quotient;
@@ -64,6 +107,32 @@ void formatIsoUtc(int64_t epochMs, char (&out)[kIsoTimestampSize]) {
                 static_cast<int>(secondOfDay / kSecondsPerHour),
                 static_cast<int>(secondOfDay % kSecondsPerHour / kSecondsPerMinute),
                 static_cast<int>(secondOfDay % kSecondsPerMinute));
+}
+
+bool parseIsoUtc(const char* text, int64_t& epochMs) {
+  int year = 0;
+  unsigned month = 0;
+  unsigned day = 0;
+  int hour = 0;
+  int minute = 0;
+  int second = 0;
+  int consumed = 0;
+  if (std::sscanf(text, "%4d-%2u-%2uT%2d:%2d:%2d%n", &year, &month, &day, &hour, &minute,
+                  &second, &consumed) != 6 ||
+      month < 1 || month > kMonthsPerYear || day < 1 || day > kMaxDayOfMonth || hour < 0 ||
+      hour >= kHoursPerDay || minute < 0 || minute >= kMinutesPerHour || second < 0 ||
+      second >= kSecondsPerMinute) {
+    return false;
+  }
+  int64_t milliseconds = 0;
+  const char* suffix = readFraction(text + consumed, milliseconds);
+  if (!isUtcSuffix(suffix)) {
+    return false;
+  }
+  const int64_t seconds = daysFromCivil(year, month, day) * kSecondsPerDay +
+                          hour * kSecondsPerHour + minute * kSecondsPerMinute + second;
+  epochMs = seconds * kMsPerSecond + milliseconds;
+  return true;
 }
 
 }  // namespace loza

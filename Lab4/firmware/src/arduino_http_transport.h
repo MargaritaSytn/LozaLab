@@ -15,6 +15,9 @@ class ArduinoHttpTransport : public HttpTransport {
                         std::size_t bodyLength, char* response,
                         std::size_t responseCapacity) override;
 
+  HttpResponse get(const char* url, const char* deviceKey, char* response,
+                   std::size_t responseCapacity) override;
+
  private:
   const char* caCertificatePem_;
 };

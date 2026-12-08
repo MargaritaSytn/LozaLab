@@ -21,6 +21,18 @@ bool isRepeatedState(DeliveryStatus status) {
          status == DeliveryStatus::kNotConfigured;
 }
 
+void printRefusedParts(uint8_t refused) {
+  if (refused & settings_change::kInterval) {
+    Serial.println("[config] interval is outside 10-3600 s; kept the local value");
+  }
+  if (refused & settings_change::kCalibration) {
+    Serial.println("[config] calibration is not usable; kept the local values");
+  }
+  if (refused & settings_change::kThresholds) {
+    Serial.println("[config] thresholds are not usable; kept the local values");
+  }
+}
+
 }  // namespace
 
 void logMeasurement(const Measurement& measurement) {
@@ -68,6 +80,24 @@ void DeliveryLog::report(const DeliveryReport& report, std::size_t pending) {
     case DeliveryStatus::kFailed:
       Serial.printf("[send] failed (HTTP %d), retry in %u s\n", report.httpStatus,
                     report.retryInMs / kMsPerSecond);
+      break;
+  }
+}
+
+void logConfigSync(const SyncReport& report, uint32_t configVersion) {
+  switch (report.status) {
+    case SyncStatus::kNotConfigured:
+    case SyncStatus::kUnchanged:
+      break;
+    case SyncStatus::kApplied:
+      Serial.printf("[config] version %u applied\n", static_cast<unsigned>(configVersion));
+      printRefusedParts(report.apply.refused);
+      break;
+    case SyncStatus::kUnauthorized:
+      Serial.printf("[config] device key refused (HTTP %d)\n", report.httpStatus);
+      break;
+    case SyncStatus::kFailed:
+      Serial.printf("[config] download failed (HTTP %d)\n", report.httpStatus);
       break;
   }
 }

@@ -17,14 +17,14 @@ class FakeHttpTransport : public loza::HttpTransport {
   loza::HttpResponse postJson(const char* url, const char* deviceKey, const char* body,
                               std::size_t bodyLength, char* response,
                               std::size_t responseCapacity) override {
-    ++calls;
-    lastUrl = url;
-    lastKey = deviceKey;
     lastBody.assign(body, bodyLength);
-    const std::size_t length = std::min(replyBody_.size(), responseCapacity - 1);
-    std::memcpy(response, replyBody_.data(), length);
-    response[length] = '\0';
-    return {status_, length};
+    return reply(url, deviceKey, response, responseCapacity);
+  }
+
+  loza::HttpResponse get(const char* url, const char* deviceKey, char* response,
+                         std::size_t responseCapacity) override {
+    lastBody.clear();
+    return reply(url, deviceKey, response, responseCapacity);
   }
 
   int calls = 0;
@@ -33,6 +33,17 @@ class FakeHttpTransport : public loza::HttpTransport {
   std::string lastBody;
 
  private:
+  loza::HttpResponse reply(const char* url, const char* deviceKey, char* response,
+                           std::size_t responseCapacity) {
+    ++calls;
+    lastUrl = url;
+    lastKey = deviceKey;
+    const std::size_t length = std::min(replyBody_.size(), responseCapacity - 1);
+    std::memcpy(response, replyBody_.data(), length);
+    response[length] = '\0';
+    return {status_, length};
+  }
+
   int status_ = 0;
   std::string replyBody_;
 };

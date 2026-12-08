@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "config_sync.h"
 #include "delivery_service.h"
 #include "measurement.h"
 
@@ -21,5 +22,9 @@ class DeliveryLog {
  private:
   DeliveryStatus lastStatus_ = DeliveryStatus::kIdle;
 };
+
+// Prints the result of a configuration download; "not configured" is left to
+// the delivery log, which already reports it.
+void logConfigSync(const SyncReport& report, uint32_t configVersion);
 
 }  // namespace loza

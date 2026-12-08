@@ -50,8 +50,44 @@ void test_resync_replaces_offset() {
   TEST_ASSERT_EQUAL_INT64(1001500, clock.toEpochMs(2000));
 }
 
+// Expected values from Python: int(datetime.fromisoformat(text).timestamp() * 1000).
+void test_parse_server_time_with_microseconds() {
+  int64_t epochMs = 0;
+  TEST_ASSERT_TRUE(loza::parseIsoUtc("2026-12-08T14:05:00.123456Z", epochMs));
+  TEST_ASSERT_EQUAL_INT64(1796738700123LL, epochMs);
+}
+
+void test_parse_utc_offset_and_short_fraction() {
+  int64_t epochMs = 0;
+  TEST_ASSERT_TRUE(loza::parseIsoUtc("2026-12-08T14:05:00+00:00", epochMs));
+  TEST_ASSERT_EQUAL_INT64(1796738700000LL, epochMs);
+  TEST_ASSERT_TRUE(loza::parseIsoUtc("2024-02-29T23:59:59.5Z", epochMs));
+  TEST_ASSERT_EQUAL_INT64(1709251199500LL, epochMs);
+}
+
+void test_parse_and_format_are_inverse() {
+  int64_t epochMs = 0;
+  TEST_ASSERT_TRUE(loza::parseIsoUtc("2099-12-31T23:59:59Z", epochMs));
+  char text[loza::kIsoTimestampSize];
+  loza::formatIsoUtc(epochMs, text);
+  TEST_ASSERT_EQUAL_STRING("2099-12-31T23:59:59Z", text);
+}
+
+void test_parse_refuses_other_offsets_and_garbage() {
+  int64_t epochMs = 0;
+  TEST_ASSERT_FALSE(loza::parseIsoUtc("2026-12-08T16:05:00+02:00", epochMs));
+  TEST_ASSERT_FALSE(loza::parseIsoUtc("2026-12-08T14:05:00", epochMs));
+  TEST_ASSERT_FALSE(loza::parseIsoUtc("2026-13-08T14:05:00Z", epochMs));
+  TEST_ASSERT_FALSE(loza::parseIsoUtc("yesterday", epochMs));
+  TEST_ASSERT_FALSE(loza::parseIsoUtc("", epochMs));
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_parse_server_time_with_microseconds);
+  RUN_TEST(test_parse_utc_offset_and_short_fraction);
+  RUN_TEST(test_parse_and_format_are_inverse);
+  RUN_TEST(test_parse_refuses_other_offsets_and_garbage);
   RUN_TEST(test_format_epoch_start);
   RUN_TEST(test_format_leap_days);
   RUN_TEST(test_format_ordinary_moment);
