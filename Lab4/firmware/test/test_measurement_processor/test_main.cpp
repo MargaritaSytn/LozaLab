@@ -51,6 +51,18 @@ void test_median_and_calibration() {
   TEST_ASSERT_EQUAL_UINT8(quality::kOk, result.qualityFlags);
 }
 
+void test_median_adc_codes_are_kept_for_the_log() {
+  MeasurementProcessor processor(kDemo);
+  const RawSample series[] = {sample(21.0F, 70.0F, 2175, 2500), sample(21.0F, 70.0F, 2170, 2600),
+                              sample(21.0F, 70.0F, 2180, 1000)};
+  processor.process(series, 3, 0);
+  TEST_ASSERT_EQUAL_FLOAT(2175.0F, *processor.lastAdc().soil);
+  TEST_ASSERT_EQUAL_FLOAT(2500.0F, *processor.lastAdc().leaf);
+  // A code at the rail gives no moisture, but the code itself is still shown.
+  processSame(processor, sample(21.0F, 70.0F, 0, 0), kTenSeconds);
+  TEST_ASSERT_EQUAL_FLOAT(0.0F, *processor.lastAdc().soil);
+}
+
 void test_one_failed_dht_read_is_skipped() {
   MeasurementProcessor processor(kDemo);
   const RawSample series[] = {failedClimate(2175, 0), sample(20.0F, 60.0F, 2175, 0),
@@ -131,6 +143,7 @@ void test_flags_of_different_sensors_combine() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_median_and_calibration);
+  RUN_TEST(test_median_adc_codes_are_kept_for_the_log);
   RUN_TEST(test_one_failed_dht_read_is_skipped);
   RUN_TEST(test_silent_dht_is_sensor_error);
   RUN_TEST(test_soil_adc_at_rail_is_sensor_error);

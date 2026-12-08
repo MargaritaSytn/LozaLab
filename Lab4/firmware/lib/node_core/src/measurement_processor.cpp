@@ -86,6 +86,7 @@ void MeasurementProcessor::processSoil(const RawSample* samples, std::size_t cou
     adc[i] = samples[i].soilAdc;
   }
   const std::optional<float> soilAdc = medianOf(adc.data(), count);
+  lastAdc_.soil = soilAdc;
   if (!soilAdc || adcAtRail(*soilAdc)) {
     result.qualityFlags |= quality::kSensorError;
     return;
@@ -98,12 +99,13 @@ void MeasurementProcessor::processSoil(const RawSample* samples, std::size_t cou
 }
 
 void MeasurementProcessor::processLeaf(const RawSample* samples, std::size_t count,
-                                       Measurement& result) const {
+                                       Measurement& result) {
   Series adc{};
   for (std::size_t i = 0; i < count; ++i) {
     adc[i] = samples[i].leafAdc;
   }
   const std::optional<float> leafAdc = medianOf(adc.data(), count);
+  lastAdc_.leaf = leafAdc;
   if (leafAdc) {
     result.leafIsWet = leafIsWet(calibration_, *leafAdc);
   }

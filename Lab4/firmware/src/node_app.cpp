@@ -41,6 +41,7 @@ NodeSettings factorySettings() {
 
 NodeApp::NodeApp()
     : settings_(defaultSettings()),
+      consoleInput_(consoleOutput_),
       console_(consoleOutput_),
       processor_(settings_.calibration),
       sequenceCounter_(sequenceStore_),
@@ -263,7 +264,7 @@ void NodeApp::recordMeasurement() {
   measurement.takenAtUptimeMs = uptimeMs();
   queue_.enqueue(measurement);
   radio_.onMeasurement();
-  logMeasurement(queue_.at(queue_.size() - 1));
+  logMeasurement(queue_.at(queue_.size() - 1), processor_.lastAdc());
   logBuffer(queue_.size(), kBufferCapacity, queue_.droppedCount());
 
   const AlarmChange change = thresholdMonitor_.update(measurement, settings_.thresholds);

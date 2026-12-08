@@ -16,6 +16,12 @@ void printValue(const char* name, const std::optional<float>& value, const char*
   }
 }
 
+void printAdc(const std::optional<float>& code) {
+  if (code) {
+    Serial.printf(" (adc %.0f)", *code);
+  }
+}
+
 bool isRepeatedState(DeliveryStatus status) {
   return status == DeliveryStatus::kIdle || status == DeliveryStatus::kWaiting ||
          status == DeliveryStatus::kNotConfigured;
@@ -35,13 +41,16 @@ void printRefusedParts(uint8_t refused) {
 
 }  // namespace
 
-void logMeasurement(const Measurement& measurement) {
+void logMeasurement(const Measurement& measurement, const AdcReadings& adc) {
   Serial.printf("[measure] #%u", measurement.seqNo);
   printValue("air", measurement.airTemperatureC, "C");
   printValue("rh", measurement.airHumidityPct, "%");
   printValue("soil", measurement.soilMoisturePct, "%");
+  printAdc(adc.soil);
   const char* leaf = !measurement.leafIsWet ? "-" : (*measurement.leafIsWet ? "wet" : "dry");
-  Serial.printf(" leaf %s flags %u\r\n", leaf, measurement.qualityFlags);
+  Serial.printf(" leaf %s", leaf);
+  printAdc(adc.leaf);
+  Serial.printf(" flags %u\r\n", measurement.qualityFlags);
 }
 
 void logBuffer(std::size_t size, std::size_t capacity, uint32_t dropped) {

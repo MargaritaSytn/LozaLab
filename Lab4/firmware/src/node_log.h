@@ -6,12 +6,14 @@
 #include "config_sync.h"
 #include "delivery_service.h"
 #include "measurement.h"
+#include "measurement_processor.h"
 #include "threshold_monitor.h"
 
 namespace loza {
 
 // Diagnostic journal of the node on the serial port (IR-29). Secrets are never printed.
-void logMeasurement(const Measurement& measurement);
+// The median ADC codes are printed next to the values to check the calibration.
+void logMeasurement(const Measurement& measurement, const AdcReadings& adc);
 void logBuffer(std::size_t size, std::size_t capacity, uint32_t dropped);
 
 // Prints attempts and their results; repeated "waiting" or "not configured"

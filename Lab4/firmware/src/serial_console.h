@@ -1,7 +1,6 @@
 #pragma once
 
-#include <cstddef>
-
+#include "line_editor.h"
 #include "text_output.h"
 
 namespace loza {
@@ -12,19 +11,17 @@ class SerialOutput : public TextOutput {
   void write(const char* text) override;
 };
 
-// Collects characters from the serial port into a line without blocking the main loop.
+// Feeds the characters waiting in the serial port to the line editor without
+// blocking the main loop.
 class SerialLineReader {
  public:
-  // Returns the line once Enter was received, otherwise nullptr. The line
-  // stays valid until the next call.
+  explicit SerialLineReader(TextOutput& echo) : editor_(echo) {}
+
+  // Returns the line once Enter was received, otherwise nullptr.
   char* poll();
 
  private:
-  static constexpr std::size_t kLineCapacity = 160;
-
-  char line_[kLineCapacity] = "";
-  std::size_t length_ = 0;
-  bool overflow_ = false;
+  LineEditor editor_;
 };
 
 }  // namespace loza
