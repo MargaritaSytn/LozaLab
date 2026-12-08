@@ -145,7 +145,9 @@ const SettingDefinition* findSetting(const char* name) {
   return nullptr;
 }
 
-const char* presence(const char* secret) { return secret[0] == '\0' ? "(not set)" : "(set, hidden)"; }
+const char* presence(const char* secret) {
+  return secret[0] == '\0' ? "(not set)" : "(set, hidden)";
+}
 
 const char* orNotSet(const char* value) { return value[0] == '\0' ? "(not set)" : value; }
 

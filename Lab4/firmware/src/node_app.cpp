@@ -53,7 +53,8 @@ NodeApp::NodeApp()
       radio_(kRadioSessionTimeoutMs) {}
 
 void NodeApp::begin() {
-  Serial.printf("\nLozaLab sensor node, firmware %s; type help for commands\n", kFirmwareVersion);
+  Serial.printf("\r\nLozaLab sensor node, firmware %s; type help for commands\r\n",
+                kFirmwareVersion);
   sensors_.begin();
   led_.begin();
   button_.begin();
@@ -94,7 +95,7 @@ bool NodeApp::runRadio(uint32_t nowMs) {
       wifi_.stop();
       return false;
     case RadioStep::kStarted:
-      Serial.printf("[power] radio on, %u records to send\n",
+      Serial.printf("[power] radio on, %u records to send\r\n",
                     static_cast<unsigned>(queue_.size()));
       // The backoff of the last session has expired while the radio was off.
       delivery_.retryNow();

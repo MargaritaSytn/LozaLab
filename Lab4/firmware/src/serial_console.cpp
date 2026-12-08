@@ -4,7 +4,15 @@
 
 namespace loza {
 
-void SerialOutput::write(const char* text) { Serial.print(text); }
+// Serial terminals expect CR LF; the console text uses plain line feeds.
+void SerialOutput::write(const char* text) {
+  for (const char* symbol = text; *symbol != '\0'; ++symbol) {
+    if (*symbol == '\n') {
+      Serial.write('\r');
+    }
+    Serial.write(*symbol);
+  }
+}
 
 char* SerialLineReader::poll() {
   while (Serial.available() > 0) {
@@ -25,7 +33,7 @@ char* SerialLineReader::poll() {
     length_ = 0;
     if (overflow_) {
       overflow_ = false;
-      Serial.printf("line longer than %u characters ignored\n",
+      Serial.printf("line longer than %u characters ignored\r\n",
                     static_cast<unsigned>(kLineCapacity - 1));
       continue;
     }

@@ -49,7 +49,9 @@ NodeSettings defaultSettings() {
   return settings;
 }
 
-bool isValidInterval(uint32_t seconds) { return seconds >= kMinIntervalS && seconds <= kMaxIntervalS; }
+bool isValidInterval(uint32_t seconds) {
+  return seconds >= kMinIntervalS && seconds <= kMaxIntervalS;
+}
 
 bool isValid(const LocalThresholds& thresholds) {
   return isTemperature(thresholds.frostC) && isTemperature(thresholds.heatC) &&

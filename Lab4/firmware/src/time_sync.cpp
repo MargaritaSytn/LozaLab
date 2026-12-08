@@ -18,7 +18,9 @@ constexpr int64_t kMsPerSecond = 1000;
 constexpr int64_t kUsPerMs = 1000;
 }  // namespace
 
-void TimeSync::begin() { configTime(kUtcOffsetS, kDaylightOffsetS, kPrimaryNtpServer, kSecondaryNtpServer); }
+void TimeSync::begin() {
+  configTime(kUtcOffsetS, kDaylightOffsetS, kPrimaryNtpServer, kSecondaryNtpServer);
+}
 
 void TimeSync::update(UtcClock& clock) {
   timeval now{};
@@ -31,7 +33,7 @@ void TimeSync::update(UtcClock& clock) {
     reported_ = true;
     char text[kIsoTimestampSize];
     formatIsoUtc(clock.toEpochMs(uptimeMs()), text);
-    Serial.printf("[time] synchronized: %s\n", text);
+    Serial.printf("[time] synchronized: %s\r\n", text);
   }
 }
 

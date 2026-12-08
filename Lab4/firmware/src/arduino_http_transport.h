@@ -9,7 +9,8 @@ namespace loza {
 // because an unverified server could collect the device key.
 class ArduinoHttpTransport : public HttpTransport {
  public:
-  explicit ArduinoHttpTransport(const char* caCertificatePem) : caCertificatePem_(caCertificatePem) {}
+  explicit ArduinoHttpTransport(const char* caCertificatePem)
+      : caCertificatePem_(caCertificatePem) {}
 
   HttpResponse postJson(const char* url, const char* deviceKey, const char* body,
                         std::size_t bodyLength, char* response,

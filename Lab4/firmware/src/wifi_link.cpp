@@ -55,7 +55,7 @@ bool WifiLink::update(uint32_t nowMs) {
     attempting_ = false;
     retryFromMs_ = nowMs;
     retryDelayMs_ = backoff_.nextDelayMs(esp_random());
-    Serial.printf("[wifi] no connection, next attempt in %u s\n", retryDelayMs_ / 1000);
+    Serial.printf("[wifi] no connection, next attempt in %u s\r\n", retryDelayMs_ / 1000);
   }
   if (!attempting_ && ssid_[0] != '\0' && nowMs - retryFromMs_ >= retryDelayMs_) {
     startAttempt(nowMs);
@@ -73,13 +73,13 @@ void WifiLink::startAttempt(uint32_t nowMs) {
   WiFi.disconnect();
   // A known channel skips the scan of all channels and saves several seconds of radio time.
   WiFi.begin(ssid_, password_, channel_);
-  Serial.printf("[wifi] connecting to %s\n", ssid_);
+  Serial.printf("[wifi] connecting to %s\r\n", ssid_);
 }
 
 void WifiLink::reportChange(bool up) {
   up_ = up;
   if (up) {
-    Serial.printf("[wifi] connected, IP %s\n", WiFi.localIP().toString().c_str());
+    Serial.printf("[wifi] connected, IP %s\r\n", WiFi.localIP().toString().c_str());
   } else {
     Serial.println("[wifi] connection lost");
   }

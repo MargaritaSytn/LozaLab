@@ -41,11 +41,11 @@ void logMeasurement(const Measurement& measurement) {
   printValue("rh", measurement.airHumidityPct, "%");
   printValue("soil", measurement.soilMoisturePct, "%");
   const char* leaf = !measurement.leafIsWet ? "-" : (*measurement.leafIsWet ? "wet" : "dry");
-  Serial.printf(" leaf %s flags %u\n", leaf, measurement.qualityFlags);
+  Serial.printf(" leaf %s flags %u\r\n", leaf, measurement.qualityFlags);
 }
 
 void logBuffer(std::size_t size, std::size_t capacity, uint32_t dropped) {
-  Serial.printf("[buffer] %u of %u records, %u dropped\n", size, capacity, dropped);
+  Serial.printf("[buffer] %u of %u records, %u dropped\r\n", size, capacity, dropped);
 }
 
 void DeliveryLog::report(const DeliveryReport& report, std::size_t pending) {
@@ -64,21 +64,21 @@ void DeliveryLog::report(const DeliveryReport& report, std::size_t pending) {
       Serial.println("[send] server address, node id or device key is not set");
       break;
     case DeliveryStatus::kDelivered:
-      Serial.printf("[send] %u records confirmed, %u left\n", report.removed, pending);
+      Serial.printf("[send] %u records confirmed, %u left\r\n", report.removed, pending);
       break;
     case DeliveryStatus::kResynchronized:
       Serial.println("[send] the server already has newer numbers; records renumbered");
       break;
     case DeliveryStatus::kUnauthorized:
-      Serial.printf("[send] device key refused (HTTP %d), retry in %u s\n", report.httpStatus,
+      Serial.printf("[send] device key refused (HTTP %d), retry in %u s\r\n", report.httpStatus,
                     report.retryInMs / kMsPerSecond);
       break;
     case DeliveryStatus::kRejected:
-      Serial.printf("[send] server refused %u records (HTTP %d); they were dropped\n",
+      Serial.printf("[send] server refused %u records (HTTP %d); they were dropped\r\n",
                     report.removed, report.httpStatus);
       break;
     case DeliveryStatus::kFailed:
-      Serial.printf("[send] failed (HTTP %d), retry in %u s\n", report.httpStatus,
+      Serial.printf("[send] failed (HTTP %d), retry in %u s\r\n", report.httpStatus,
                     report.retryInMs / kMsPerSecond);
       break;
   }
@@ -87,11 +87,11 @@ void DeliveryLog::report(const DeliveryReport& report, std::size_t pending) {
 void logAlarms(const AlarmChange& change) {
   char text[kAlarmTextCapacity];
   if (change.raised != alarm::kNone) {
-    Serial.printf("[alarm] started: %s; sending at once\n",
+    Serial.printf("[alarm] started: %s; sending at once\r\n",
                   describeAlarms(change.raised, text));
   }
   if (change.cleared != alarm::kNone) {
-    Serial.printf("[alarm] ended: %s\n", describeAlarms(change.cleared, text));
+    Serial.printf("[alarm] ended: %s\r\n", describeAlarms(change.cleared, text));
   }
 }
 
@@ -101,14 +101,14 @@ void logConfigSync(const SyncReport& report, uint32_t configVersion) {
     case SyncStatus::kUnchanged:
       break;
     case SyncStatus::kApplied:
-      Serial.printf("[config] version %u applied\n", static_cast<unsigned>(configVersion));
+      Serial.printf("[config] version %u applied\r\n", static_cast<unsigned>(configVersion));
       printRefusedParts(report.apply.refused);
       break;
     case SyncStatus::kUnauthorized:
-      Serial.printf("[config] device key refused (HTTP %d)\n", report.httpStatus);
+      Serial.printf("[config] device key refused (HTTP %d)\r\n", report.httpStatus);
       break;
     case SyncStatus::kFailed:
-      Serial.printf("[config] download failed (HTTP %d)\n", report.httpStatus);
+      Serial.printf("[config] download failed (HTTP %d)\r\n", report.httpStatus);
       break;
   }
 }
