@@ -32,6 +32,9 @@ class MeasurementQueue {
   // `lastSentSeqNo` is the newest record of the batch the server answered.
   AckResult acknowledge(uint32_t serverLastSeqNo, uint32_t lastSentSeqNo);
 
+  // Drops records the server refused to store, so that they do not block newer ones.
+  void discardOldest(std::size_t count);
+
   const Measurement& at(std::size_t index) const { return buffer_.at(index); }
   std::size_t size() const { return buffer_.size(); }
   bool empty() const { return buffer_.empty(); }

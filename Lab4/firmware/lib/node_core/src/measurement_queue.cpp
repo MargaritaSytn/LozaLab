@@ -28,6 +28,12 @@ AckResult MeasurementQueue::acknowledge(uint32_t serverLastSeqNo, uint32_t lastS
   return result;
 }
 
+void MeasurementQueue::discardOldest(std::size_t count) {
+  for (std::size_t i = 0; i < count && !buffer_.empty(); ++i) {
+    buffer_.popFront();
+  }
+}
+
 void MeasurementQueue::renumberAfter(uint32_t serverLastSeqNo) {
   counter_.skipPast(serverLastSeqNo);
   for (std::size_t i = 0; i < buffer_.size(); ++i) {

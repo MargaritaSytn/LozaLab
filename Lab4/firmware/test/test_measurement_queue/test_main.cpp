@@ -85,6 +85,16 @@ void test_counter_behind_server_renumbers_records() {
   TEST_ASSERT_EQUAL_UINT32(196, fixture.queue.at(3).seqNo);
 }
 
+void test_discard_oldest() {
+  Fixture fixture;
+  fixture.fill(3);
+  fixture.queue.discardOldest(2);
+  TEST_ASSERT_EQUAL_UINT32(1, fixture.queue.size());
+  TEST_ASSERT_EQUAL_UINT32(3, fixture.queue.at(0).seqNo);
+  fixture.queue.discardOldest(5);  // more than stored
+  TEST_ASSERT_TRUE(fixture.queue.empty());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_records_are_numbered_in_order);
@@ -92,5 +102,6 @@ int main() {
   RUN_TEST(test_records_not_stored_by_server_stay);
   RUN_TEST(test_overflow_drops_oldest_and_counts_them);
   RUN_TEST(test_counter_behind_server_renumbers_records);
+  RUN_TEST(test_discard_oldest);
   return UNITY_END();
 }

@@ -1,3 +1,5 @@
 .venv/
 .pio/
 .vscode/
+# Local factory settings with the device key; the template is provisioning.example.h
+firmware/include/provisioning.h
