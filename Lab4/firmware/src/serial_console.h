@@ -20,6 +20,9 @@ class SerialLineReader {
   // Returns the line once Enter was received, otherwise nullptr.
   char* poll();
 
+  // The line being typed; the log keeps it readable (see serial_log.h).
+  LineEditor& editor() { return editor_; }
+
  private:
   LineEditor editor_;
 };

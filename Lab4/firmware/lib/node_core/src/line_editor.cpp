@@ -10,7 +10,10 @@ constexpr char kCarriageReturn = '\r';
 constexpr char kLineFeed = '\n';
 constexpr char kBackspace = '\b';
 constexpr char kDelete = 0x7F;  // what most terminals send for the Backspace key
-constexpr char kFirstPrintable = ' ';
+// Commands are plain ASCII. Other bytes come from a wrong keyboard layout
+// (a Cyrillic letter is two UTF-8 bytes) and would only spoil the command.
+constexpr unsigned char kFirstPrintable = ' ';
+constexpr unsigned char kLastPrintable = '~';
 constexpr char kSecretMask = '*';
 
 // Commands whose value is a secret; the prefix itself is echoed as typed.
@@ -31,13 +34,31 @@ char* LineEditor::feed(char symbol) {
   }
   if (symbol == kBackspace || symbol == kDelete) {
     erase();
-  } else if (symbol >= kFirstPrintable) {
+  } else if (const auto code = static_cast<unsigned char>(symbol);
+             code >= kFirstPrintable && code <= kLastPrintable) {
     append(symbol);
   }
-  return nullptr;  // other control characters are ignored
+  return nullptr;  // control characters and non-ASCII bytes are ignored
+}
+
+void LineEditor::makeRoomForLog() {
+  if (length_ == 0 || movedByLog_) {
+    return;
+  }
+  echo_.write("\n");
+  movedByLog_ = true;
+}
+
+void LineEditor::restoreAfterLog() {
+  if (!movedByLog_) {
+    return;
+  }
+  movedByLog_ = false;
+  redraw();
 }
 
 char* LineEditor::finishLine() {
+  movedByLog_ = false;
   line_[length_] = '\0';
   const bool empty = length_ == 0;
   length_ = 0;
@@ -63,19 +84,26 @@ void LineEditor::append(char symbol) {
     overflow_ = true;
     return;
   }
-  const bool secret = typingSecret();
+  const bool secret = secretAt(length_);
   line_[length_++] = symbol;
   echo(secret ? kSecretMask : symbol);
 }
 
-bool LineEditor::typingSecret() const {
+// A character is secret when it follows a complete secret prefix.
+bool LineEditor::secretAt(std::size_t position) const {
   for (const char* prefix : kSecretPrefixes) {
     const std::size_t prefixLength = std::strlen(prefix);
-    if (length_ >= prefixLength && std::strncmp(line_, prefix, prefixLength) == 0) {
+    if (position >= prefixLength && std::strncmp(line_, prefix, prefixLength) == 0) {
       return true;
     }
   }
   return false;
+}
+
+void LineEditor::redraw() {
+  for (std::size_t position = 0; position < length_; ++position) {
+    echo(secretAt(position) ? kSecretMask : line_[position]);
+  }
 }
 
 void LineEditor::echo(char symbol) {

@@ -7,6 +7,7 @@
 
 #include "firmware_version.h"
 #include "provisioning_config.h"
+#include "serial_log.h"
 #include "settings_limits.h"
 #include "text.h"
 
@@ -54,8 +55,9 @@ NodeApp::NodeApp()
       radio_(kRadioSessionTimeoutMs) {}
 
 void NodeApp::begin() {
-  Serial.printf("\r\nLozaLab sensor node, firmware %s; type help for commands\r\n",
+  logPrintf("\r\nLozaLab sensor node, firmware %s; type help for commands\r\n",
                 kFirmwareVersion);
+  attachConsoleLine(consoleInput_.editor());
   sensors_.begin();
   led_.begin();
   button_.begin();
@@ -83,6 +85,7 @@ void NodeApp::loop() {
   const bool reachable = serverReachable_ && (wifi_.isUp() || !radioOn);
   led_.show(selectLedPattern(alarmActive, reachable), millis());
   sleepIfIdle(radioOn);
+  consoleInput_.editor().restoreAfterLog();
 }
 
 // Returns whether the radio stays on after this pass.
@@ -92,11 +95,11 @@ bool NodeApp::runRadio(uint32_t nowMs) {
       wifi_.stop();
       return false;
     case RadioStep::kTimedOut:
-      Serial.println("[power] not delivered in time; radio off until the next measurement");
+      logLine("[power] not delivered in time; radio off until the next measurement");
       wifi_.stop();
       return false;
     case RadioStep::kStarted:
-      Serial.printf("[power] radio on, %u records to send\r\n",
+      logPrintf("[power] radio on, %u records to send\r\n",
                     static_cast<unsigned>(queue_.size()));
       // The backoff of the last session has expired while the radio was off.
       delivery_.retryNow();
@@ -112,7 +115,7 @@ bool NodeApp::runRadio(uint32_t nowMs) {
   deliver(nowMs);
   if (radio_.sessionActive() && queue_.empty()) {
     radio_.finishSession();
-    Serial.println("[power] everything delivered, radio off");
+    logLine("[power] everything delivered, radio off");
     wifi_.stop();
     return false;
   }
@@ -131,19 +134,19 @@ void NodeApp::sleepIfIdle(bool radioOn) {
   led_.turnOff();  // a pin keeps its level in sleep; a lit LED would waste the saved energy
   if (lightSleep_.sleep(sleepMs) == WakeCause::kConsole) {
     consoleUsedAtMs_ = millis();
-    Serial.println("[power] woken by the console; type the command again");
+    logLine("[power] woken by the console; type the command again");
   }
 }
 
 void NodeApp::loadSettings() {
   settingsStore_.begin();
   if (settingsStore_.load(settings_)) {
-    Serial.println("[settings] loaded from NVS");
+    logLine("[settings] loaded from NVS");
     return;
   }
   settings_ = factorySettings();
   settingsStore_.save(settings_);
-  Serial.println("[settings] factory settings");
+  logLine("[settings] factory settings");
 }
 
 // Re-applies only the parts that changed. The server address, node id and key
@@ -253,7 +256,7 @@ void NodeApp::measureOnRequest(uint32_t nowMs) {
   if (!button_.wasPressed(nowMs)) {
     return;
   }
-  Serial.println("[button] measuring out of schedule");
+  logLine("[button] measuring out of schedule");
   recordMeasurement();
   // Whoever pressed the button expects to see the reading on the server now.
   sendSoon();
@@ -325,7 +328,7 @@ void NodeApp::syncConfigIfDue(uint32_t nowMs) {
   // NTP may be blocked in the farm network; the server clock is better than no time.
   if (report.serverTimeMs && !clock_.isSynced()) {
     clock_.sync(*report.serverTimeMs, uptimeMs());
-    Serial.println("[time] taken from the server");
+    logLine("[time] taken from the server");
   }
 }
 

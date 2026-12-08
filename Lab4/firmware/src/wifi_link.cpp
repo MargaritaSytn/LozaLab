@@ -3,6 +3,8 @@
 #include <WiFi.h>
 #include <esp_system.h>
 
+#include "serial_log.h"
+
 namespace loza {
 
 namespace {
@@ -38,7 +40,7 @@ void WifiLink::stop() {
   // Each session starts with a fresh attempt, not with the delay of the last one.
   backoff_.reset();
   retryDelayMs_ = 0;
-  Serial.println("[wifi] radio off");
+  logLine("[wifi] radio off");
 }
 
 bool WifiLink::update(uint32_t nowMs) {
@@ -55,7 +57,7 @@ bool WifiLink::update(uint32_t nowMs) {
     attempting_ = false;
     retryFromMs_ = nowMs;
     retryDelayMs_ = backoff_.nextDelayMs(esp_random());
-    Serial.printf("[wifi] no connection, next attempt in %u s\r\n", retryDelayMs_ / 1000);
+    logPrintf("[wifi] no connection, next attempt in %u s\r\n", retryDelayMs_ / 1000);
   }
   if (!attempting_ && ssid_[0] != '\0' && nowMs - retryFromMs_ >= retryDelayMs_) {
     startAttempt(nowMs);
@@ -73,15 +75,15 @@ void WifiLink::startAttempt(uint32_t nowMs) {
   WiFi.disconnect();
   // A known channel skips the scan of all channels and saves several seconds of radio time.
   WiFi.begin(ssid_, password_, channel_);
-  Serial.printf("[wifi] connecting to %s\r\n", ssid_);
+  logPrintf("[wifi] connecting to %s\r\n", ssid_);
 }
 
 void WifiLink::reportChange(bool up) {
   up_ = up;
   if (up) {
-    Serial.printf("[wifi] connected, IP %s\r\n", WiFi.localIP().toString().c_str());
+    logPrintf("[wifi] connected, IP %s\r\n", WiFi.localIP().toString().c_str());
   } else {
-    Serial.println("[wifi] connection lost");
+    logLine("[wifi] connection lost");
   }
 }
 

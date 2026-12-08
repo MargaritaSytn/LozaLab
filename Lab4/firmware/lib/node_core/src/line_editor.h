@@ -18,13 +18,19 @@ class LineEditor {
   // stays valid until the next call.
   char* feed(char symbol);
 
+  // Called before a log line is printed: ends the half-typed line on the screen.
+  void makeRoomForLog();
+  // Called after the log lines: shows the half-typed text again.
+  void restoreAfterLog();
+
   static constexpr std::size_t kCapacity = 160;
 
  private:
   char* finishLine();
   void erase();
   void append(char symbol);
-  bool typingSecret() const;
+  bool secretAt(std::size_t position) const;
+  void redraw();
   void echo(char symbol);
 
   TextOutput& echo_;
@@ -32,6 +38,7 @@ class LineEditor {
   std::size_t length_ = 0;
   bool overflow_ = false;
   bool lastWasCarriageReturn_ = false;
+  bool movedByLog_ = false;
 };
 
 }  // namespace loza

@@ -4,6 +4,8 @@
 #include <esp_timer.h>
 #include <sys/time.h>
 
+#include "serial_log.h"
+
 namespace loza {
 
 namespace {
@@ -33,7 +35,7 @@ void TimeSync::update(UtcClock& clock) {
     reported_ = true;
     char text[kIsoTimestampSize];
     formatIsoUtc(clock.toEpochMs(uptimeMs()), text);
-    Serial.printf("[time] synchronized: %s\r\n", text);
+    logPrintf("[time] synchronized: %s\r\n", text);
   }
 }
 
