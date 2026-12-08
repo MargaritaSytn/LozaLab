@@ -11,7 +11,7 @@ constexpr char kWifiSsid[] = "Wokwi-GUEST";  // open access point of the Wokwi s
 constexpr char kWifiPassword[] = "";
 constexpr uint8_t kWifiChannel = 6;  // Wokwi-GUEST uses channel 6; 0 scans all channels
 
-constexpr char kServerUrl[] = "";  // e.g. http://192.168.1.10:8000 (without /api/v1)
+constexpr char kServerUrl[] = "";  // without /api/v1; in Wokwi: http://host.wokwi.internal:8000
 constexpr char kNodeId[] = "";     // id of the node: GET /api/v1/farms/{farm_id}/nodes
 constexpr char kDeviceKey[] = "";  // printed once on registration or by scripts.seed_demo
 

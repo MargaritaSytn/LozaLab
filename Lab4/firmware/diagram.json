@@ -11,8 +11,20 @@
       "left": 140,
       "attrs": { "temperature": "22", "humidity": "65" }
     },
-    { "type": "wokwi-potentiometer", "id": "soil", "top": -20, "left": -190, "attrs": {} },
-    { "type": "wokwi-potentiometer", "id": "leaf", "top": 110, "left": -190, "attrs": {} },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil",
+      "top": -20,
+      "left": -190,
+      "attrs": { "value": "550" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "leaf",
+      "top": 110,
+      "left": -190,
+      "attrs": { "value": "300" }
+    },
     {
       "type": "wokwi-resistor",
       "id": "r_led",
@@ -47,5 +59,6 @@
     [ "btn:1.l", "esp:D13", "blue", [] ],
     [ "btn:2.l", "esp:GND.2", "black", [] ]
   ],
+  "serialMonitor": { "display": "terminal", "convertEol": true },
   "dependencies": {}
 }
