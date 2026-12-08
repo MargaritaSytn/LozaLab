@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "firmware_version.h"
+#include "json_arena.h"
 
 namespace loza {
 
@@ -56,28 +57,37 @@ EncodedBatch encodeBatch(const MeasurementQueue& queue, std::size_t maxRecords,
     return batch;
   }
 
-  JsonDocument document;
-  document["firmware_version"] = kFirmwareVersion;
-  JsonArray items = document["measurements"].to<JsonArray>();
-  for (std::size_t i = 0; i < count; ++i) {
-    addRecord(items, queue.at(i), clock);
-  }
-  // Drop the newest records until the body fits; one terminating zero is reserved.
-  while (count > 0 && measureJson(document) >= capacity) {
-    items.remove(--count);
-  }
-  if (count == 0) {
+  // Halving on overflow is a safeguard: the arena is sized for a full batch.
+  for (; count > 0; count /= 2) {
+    JsonArena& arena = jsonArena();
+    arena.reset();
+    JsonDocument document(&arena);
+    document["firmware_version"] = kFirmwareVersion;
+    JsonArray items = document["measurements"].to<JsonArray>();
+    for (std::size_t i = 0; i < count; ++i) {
+      addRecord(items, queue.at(i), clock);
+    }
+    if (document.overflowed()) {
+      continue;
+    }
+    // Drop the newest records until the body fits; one terminating zero is reserved.
+    while (count > 0 && measureJson(document) >= capacity) {
+      items.remove(--count);
+    }
+    if (count == 0) {
+      return batch;
+    }
+    batch.records = count;
+    batch.length = serializeJson(document, out, capacity);
+    batch.lastSeqNo = queue.at(count - 1).seqNo;
     return batch;
   }
-
-  batch.records = count;
-  batch.length = serializeJson(document, out, capacity);
-  batch.lastSeqNo = queue.at(count - 1).seqNo;
   return batch;
 }
 
 bool parseBatchReply(const char* json, std::size_t length, BatchReply& reply) {
-  JsonDocument document;
+  jsonArena().reset();
+  JsonDocument document(&jsonArena());
   if (deserializeJson(document, json, length) != DeserializationError::Ok) {
     return false;
   }

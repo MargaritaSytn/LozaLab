@@ -4,7 +4,6 @@
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 
-#include <algorithm>
 #include <cstring>
 
 namespace loza {
@@ -19,13 +18,43 @@ bool isHttps(const char* url) {
   return std::strncmp(url, kHttpsPrefix, sizeof(kHttpsPrefix) - 1) == 0;
 }
 
+// Receives the answer body straight into the caller's buffer instead of a
+// String on the heap. Bytes beyond the buffer are dropped: such an answer is
+// not one the node expects, and its parser rejects the cut text.
+class FixedBufferStream : public Stream {
+ public:
+  FixedBufferStream(char* buffer, std::size_t capacity) : buffer_(buffer), capacity_(capacity) {}
+
+  size_t write(uint8_t byte) override {
+    if (length_ + 1 < capacity_) {
+      buffer_[length_++] = static_cast<char>(byte);
+    }
+    return 1;  // reported as written, otherwise HTTPClient stops with an error
+  }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  void flush() override {}
+
+  std::size_t length() const { return length_; }
+
+ private:
+  char* buffer_;
+  std::size_t capacity_;
+  std::size_t length_ = 0;
+};
+
 void readBody(HTTPClient& http, HttpResponse& result, char* response, std::size_t capacity) {
-  if (result.status <= 0 || capacity == 0) {
+  if (capacity == 0) {
     return;
   }
-  const String payload = http.getString();
-  result.length = std::min<std::size_t>(payload.length(), capacity - 1);
-  std::memcpy(response, payload.c_str(), result.length);
+  response[0] = '\0';
+  if (result.status <= 0) {
+    return;
+  }
+  FixedBufferStream body(response, capacity);
+  http.writeToStream(&body);  // also decodes a chunked answer
+  result.length = body.length();
   response[result.length] = '\0';
 }
 

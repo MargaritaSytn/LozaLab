@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include "json_arena.h"
 #include "utc_clock.h"
 
 namespace loza {
@@ -48,7 +49,8 @@ bool sameThresholds(const LocalThresholds& a, const LocalThresholds& b) {
 }  // namespace
 
 bool parseRemoteConfig(const char* json, std::size_t length, RemoteConfig& config) {
-  JsonDocument document;
+  jsonArena().reset();
+  JsonDocument document(&jsonArena());
   if (deserializeJson(document, json, length) != DeserializationError::Ok ||
       !document["config_version"].is<uint32_t>() ||
       !document["measurement_interval_s"].is<uint32_t>()) {
