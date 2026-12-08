@@ -1,7 +1,10 @@
 #include <Arduino.h>
 
+#include <array>
+
 #include "firmware_version.h"
 #include "interval_timer.h"
+#include "measurement_processor.h"
 #include "node_sensors.h"
 #include "settings_limits.h"
 
@@ -10,15 +13,35 @@ namespace {
 constexpr uint32_t kSerialBaud = 115200;
 
 loza::NodeSensors sensors;
+loza::MeasurementProcessor processor(loza::kDefaultCalibration);
 loza::IntervalTimer measurementTimer(loza::kDefaultIntervalS * loza::kMsPerSecond);
 
-void logSample(const loza::RawSample& sample) {
-  if (sample.climateOk) {
-    Serial.printf("[sensor] air %.1f C, %.1f %%RH", sample.airTemperatureC, sample.airHumidityPct);
-  } else {
-    Serial.print("[sensor] air: DHT22 error");
+loza::Measurement measure() {
+  std::array<loza::RawSample, loza::kSamplesPerMeasurement> series;
+  for (std::size_t i = 0; i < series.size(); ++i) {
+    if (i > 0) {
+      delay(sensors.minSamplingPeriodMs());
+    }
+    series[i] = sensors.readOnce();
   }
-  Serial.printf(", soil ADC %u, leaf ADC %u\n", sample.soilAdc, sample.leafAdc);
+  return processor.process(series.data(), series.size(), millis());
+}
+
+void printValue(const char* name, const std::optional<float>& value, const char* unit) {
+  if (value) {
+    Serial.printf(" %s %.1f %s", name, *value, unit);
+  } else {
+    Serial.printf(" %s -", name);
+  }
+}
+
+void logMeasurement(const loza::Measurement& measurement) {
+  Serial.print("[measure]");
+  printValue("air", measurement.airTemperatureC, "C");
+  printValue("rh", measurement.airHumidityPct, "%");
+  printValue("soil", measurement.soilMoisturePct, "%");
+  const char* leaf = !measurement.leafIsWet ? "-" : (*measurement.leafIsWet ? "wet" : "dry");
+  Serial.printf(" leaf %s flags %u\n", leaf, measurement.qualityFlags);
 }
 
 }  // namespace
@@ -32,6 +55,6 @@ void setup() {
 
 void loop() {
   if (measurementTimer.poll(millis())) {
-    logSample(sensors.readOnce());
+    logMeasurement(measure());
   }
 }
