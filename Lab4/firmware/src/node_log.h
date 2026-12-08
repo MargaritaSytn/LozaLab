@@ -6,6 +6,7 @@
 #include "config_sync.h"
 #include "delivery_service.h"
 #include "measurement.h"
+#include "threshold_monitor.h"
 
 namespace loza {
 
@@ -22,6 +23,9 @@ class DeliveryLog {
  private:
   DeliveryStatus lastStatus_ = DeliveryStatus::kIdle;
 };
+
+// Prints the alarms that started or ended with the last measurement.
+void logAlarms(const AlarmChange& change);
 
 // Prints the result of a configuration download; "not configured" is left to
 // the delivery log, which already reports it.

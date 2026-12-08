@@ -6,6 +6,7 @@
 #include "delivery_service.h"
 #include "interval_timer.h"
 #include "measurement_processor.h"
+#include "measure_button.h"
 #include "measurement_queue.h"
 #include "node_log.h"
 #include "node_sensors.h"
@@ -13,6 +14,8 @@
 #include "nvs_sequence_store.h"
 #include "nvs_settings_store.h"
 #include "serial_console.h"
+#include "status_led.h"
+#include "threshold_monitor.h"
 #include "time_sync.h"
 #include "utc_clock.h"
 #include "wifi_link.h"
@@ -20,8 +23,9 @@
 namespace loza {
 
 // Wires the hardware adapters to the business logic and runs the main cycle:
-// serve the console, measure on schedule, buffer, deliver and refresh the
-// configuration when the network is up.
+// serve the console and the button, measure on schedule, check the local
+// thresholds, buffer, deliver and refresh the configuration when the network
+// is up, show the state on the LED.
 // The object holds the measurement buffer, so it must be a global, not a stack variable.
 class NodeApp {
  public:
@@ -37,6 +41,8 @@ class NodeApp {
   void perform(ConsoleAction action, uint32_t nowMs);
   void printStatus();
   void measureIfDue(uint32_t nowMs);
+  void measureOnRequest(uint32_t nowMs);
+  void recordMeasurement();
   Measurement measure();
   void deliver(uint32_t nowMs);
   void syncConfigIfDue(uint32_t nowMs);
@@ -62,6 +68,10 @@ class NodeApp {
   DeliveryLog deliveryLog_;
   ConfigSync configSync_;
   IntervalTimer configTimer_;
+  ThresholdMonitor thresholdMonitor_;
+  StatusLed led_;
+  MeasureButton button_;
+  bool serverReachable_ = false;  // result of the last delivery attempt
 };
 
 }  // namespace loza

@@ -84,6 +84,17 @@ void DeliveryLog::report(const DeliveryReport& report, std::size_t pending) {
   }
 }
 
+void logAlarms(const AlarmChange& change) {
+  char text[kAlarmTextCapacity];
+  if (change.raised != alarm::kNone) {
+    Serial.printf("[alarm] started: %s; sending at once\n",
+                  describeAlarms(change.raised, text));
+  }
+  if (change.cleared != alarm::kNone) {
+    Serial.printf("[alarm] ended: %s\n", describeAlarms(change.cleared, text));
+  }
+}
+
 void logConfigSync(const SyncReport& report, uint32_t configVersion) {
   switch (report.status) {
     case SyncStatus::kNotConfigured:

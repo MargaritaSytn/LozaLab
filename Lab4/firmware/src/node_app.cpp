@@ -50,6 +50,8 @@ NodeApp::NodeApp()
 void NodeApp::begin() {
   Serial.printf("\nLozaLab sensor node, firmware %s; type help for commands\n", kFirmwareVersion);
   sensors_.begin();
+  led_.begin();
+  button_.begin();
   sequenceStore_.begin();
   sequenceCounter_.begin();
   loadSettings();
@@ -64,12 +66,15 @@ void NodeApp::begin() {
 void NodeApp::loop() {
   const uint32_t nowMs = millis();
   serveConsole(nowMs);
+  measureOnRequest(nowMs);
   measureIfDue(nowMs);
   if (wifi_.update(nowMs)) {
     timeSync_.update(clock_);
     syncConfigIfDue(nowMs);
     deliver(nowMs);
   }
+  const bool alarmActive = thresholdMonitor_.active() != alarm::kNone;
+  led_.show(selectLedPattern(alarmActive, wifi_.isUp() && serverReachable_), millis());
 }
 
 void NodeApp::loadSettings() {
@@ -159,20 +164,43 @@ void NodeApp::printStatus() {
                         static_cast<unsigned>(kBufferCapacity),
                         static_cast<unsigned>(queue_.droppedCount()));
   consoleOutput_.printf("next seq_no    %u\n", static_cast<unsigned>(sequenceCounter_.peekNext()));
+  char alarms[kAlarmTextCapacity];
+  consoleOutput_.printf("alarms         %s\n", describeAlarms(thresholdMonitor_.active(), alarms));
   consoleOutput_.printf("next measure   in %u s\n",
                         static_cast<unsigned>(measurementTimer_.remainingMs(millis()) /
                                               kMsPerSecond));
 }
 
 void NodeApp::measureIfDue(uint32_t nowMs) {
-  if (!measurementTimer_.poll(nowMs)) {
+  if (measurementTimer_.poll(nowMs)) {
+    recordMeasurement();
+  }
+}
+
+// The schedule is left as it is: the extra reading does not move the next one.
+void NodeApp::measureOnRequest(uint32_t nowMs) {
+  if (!button_.wasPressed(nowMs)) {
     return;
   }
+  Serial.println("[button] measuring out of schedule");
+  recordMeasurement();
+  // Whoever pressed the button expects to see the reading on the server now.
+  delivery_.retryNow();
+}
+
+void NodeApp::recordMeasurement() {
   Measurement measurement = measure();
   measurement.takenAtUptimeMs = uptimeMs();
   queue_.enqueue(measurement);
   logMeasurement(queue_.at(queue_.size() - 1));
   logBuffer(queue_.size(), kBufferCapacity, queue_.droppedCount());
+
+  const AlarmChange change = thresholdMonitor_.update(measurement, settings_.thresholds);
+  logAlarms(change);
+  if (change.raised != alarm::kNone) {
+    // An alarm must reach the agronomist now, not after the backoff of a failed attempt.
+    delivery_.retryNow();
+  }
 }
 
 Measurement NodeApp::measure() {
@@ -187,7 +215,23 @@ Measurement NodeApp::measure() {
 }
 
 void NodeApp::deliver(uint32_t nowMs) {
-  deliveryLog_.report(delivery_.deliver(nowMs), queue_.size());
+  const DeliveryReport report = delivery_.deliver(nowMs);
+  deliveryLog_.report(report, queue_.size());
+  switch (report.status) {
+    case DeliveryStatus::kDelivered:
+    case DeliveryStatus::kResynchronized:
+    case DeliveryStatus::kRejected:  // the server answered, even if it refused the records
+      serverReachable_ = true;
+      break;
+    case DeliveryStatus::kUnauthorized:
+    case DeliveryStatus::kFailed:
+    case DeliveryStatus::kNotConfigured:
+      serverReachable_ = false;
+      break;
+    case DeliveryStatus::kIdle:
+    case DeliveryStatus::kWaiting:
+      break;
+  }
 }
 
 void NodeApp::syncConfigIfDue(uint32_t nowMs) {
