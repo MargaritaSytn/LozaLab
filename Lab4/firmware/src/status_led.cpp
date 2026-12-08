@@ -11,6 +11,11 @@ void StatusLed::begin() {
   digitalWrite(pins::kStatusLed, LOW);
 }
 
+void StatusLed::turnOff() {
+  on_ = false;
+  digitalWrite(pins::kStatusLed, LOW);
+}
+
 void StatusLed::show(LedPattern pattern, uint32_t nowMs) {
   const bool on = isLedOn(pattern, nowMs);
   if (on != on_) {

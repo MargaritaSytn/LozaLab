@@ -64,6 +64,21 @@ void test_new_node_forgets_config_version() {
   TEST_ASSERT_EQUAL_UINT32(0, settings.configVersion);
 }
 
+void test_power_mode_and_batch() {
+  const loza::ConsoleResult result = run("set power eco");
+  TEST_ASSERT_TRUE(settings.powerMode == loza::PowerMode::kEco);
+  TEST_ASSERT_EQUAL_UINT8(loza::settings_change::kPower, result.changed);
+  run("set power turbo");
+  TEST_ASSERT_TRUE(settings.powerMode == loza::PowerMode::kEco);
+  run("set batch 12");
+  TEST_ASSERT_EQUAL_UINT32(12, settings.batchEvery);
+  run("set batch 101");
+  TEST_ASSERT_EQUAL_UINT32(12, settings.batchEvery);
+  output.clear();
+  run("show");
+  TEST_ASSERT_TRUE(output.contains("power          eco, eco sends every 12 measurements"));
+}
+
 void test_set_calibration() {
   run("set calibration 3000 1300 2 48 1900");
   TEST_ASSERT_EQUAL_UINT16(3000, settings.calibration.soilAdcDry);
@@ -126,6 +141,7 @@ int main() {
   RUN_TEST(test_ssid_with_spaces);
   RUN_TEST(test_node_from_qr_text);
   RUN_TEST(test_new_node_forgets_config_version);
+  RUN_TEST(test_power_mode_and_batch);
   RUN_TEST(test_set_calibration);
   RUN_TEST(test_calibration_needs_all_values);
   RUN_TEST(test_set_thresholds_checks_order);

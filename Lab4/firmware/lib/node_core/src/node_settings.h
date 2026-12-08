@@ -29,6 +29,12 @@ struct LocalThresholds {
 // The starting values of rules R-04, R-03 and R-01 in Vision & Scope (table 2.1).
 constexpr LocalThresholds kDefaultThresholds{1.0F, 35.0F, 18.0F};
 
+// normal: Wi-Fi stays on and every measurement is sent at once.
+// eco: Wi-Fi is switched on only to send a batch, the node sleeps between measurements.
+enum class PowerMode : uint8_t { kNormal, kEco };
+
+constexpr uint32_t kDefaultBatchEvery = 4;  // with the 15-minute interval: one transmission an hour
+
 // Everything the node keeps in its non-volatile memory (IR-28).
 struct NodeSettings {
   WifiSettings wifi;
@@ -37,6 +43,8 @@ struct NodeSettings {
   SensorCalibration calibration;
   LocalThresholds thresholds;
   uint32_t configVersion;  // config_version of the last applied server configuration; 0 = none
+  PowerMode powerMode;
+  uint32_t batchEvery;  // eco mode: measurements collected before Wi-Fi is switched on
 };
 
 // Which parts of the settings changed; the firmware re-applies only those.
@@ -47,6 +55,7 @@ constexpr uint8_t kServer = 2;
 constexpr uint8_t kInterval = 4;
 constexpr uint8_t kCalibration = 8;
 constexpr uint8_t kThresholds = 16;
+constexpr uint8_t kPower = 32;
 }  // namespace settings_change
 
 // Defaults without any network or server data; the firmware adds its provisioning on top.
@@ -56,6 +65,8 @@ NodeSettings defaultSettings();
 bool isValidInterval(uint32_t seconds);
 bool isValid(const LocalThresholds& thresholds);
 bool isValidChannel(uint32_t channel);
+// One transmission must fit into one batch of the server.
+bool isValidBatchEvery(uint32_t measurements);
 // Empty for an open network, otherwise 8..63 characters (WPA2).
 bool isValidWifiPassword(const char* password);
 // http:// or https:// address without spaces.

@@ -17,6 +17,10 @@ namespace {
 // The server may change the configuration at any time; ten minutes keeps the
 // node close to it without loading the radio and the server.
 constexpr uint32_t kConfigSyncPeriodMs = 10 * 60 * kMsPerSecond;
+// Enough for a Wi-Fi attempt (15 s), NTP and a few HTTP requests (10 s each).
+constexpr uint32_t kRadioSessionTimeoutMs = 60 * kMsPerSecond;
+// After boot or a command the node stays awake, so a person can type the next one.
+constexpr uint32_t kConsoleAwakeMs = 60 * kMsPerSecond;
 
 uint32_t hardwareRandom() { return esp_random(); }
 
@@ -45,22 +49,25 @@ NodeApp::NodeApp()
       transport_(provisioning::kServerCaPem),
       delivery_(queue_, clock_, transport_, settings_.server, hardwareRandom),
       configSync_(transport_),
-      configTimer_(kConfigSyncPeriodMs) {}
+      configTimer_(kConfigSyncPeriodMs),
+      radio_(kRadioSessionTimeoutMs) {}
 
 void NodeApp::begin() {
   Serial.printf("\nLozaLab sensor node, firmware %s; type help for commands\n", kFirmwareVersion);
   sensors_.begin();
   led_.begin();
   button_.begin();
+  lightSleep_.begin();
   sequenceStore_.begin();
   sequenceCounter_.begin();
   loadSettings();
   applySettings(settings_change::kWifi | settings_change::kInterval |
-                settings_change::kCalibration);
+                settings_change::kCalibration | settings_change::kPower);
   timeSync_.begin();
   const uint32_t nowMs = millis();
   measurementTimer_.expire(nowMs);
   configTimer_.expire(nowMs);
+  consoleUsedAtMs_ = nowMs;
 }
 
 void NodeApp::loop() {
@@ -68,13 +75,62 @@ void NodeApp::loop() {
   serveConsole(nowMs);
   measureOnRequest(nowMs);
   measureIfDue(nowMs);
-  if (wifi_.update(nowMs)) {
-    timeSync_.update(clock_);
-    syncConfigIfDue(nowMs);
-    deliver(nowMs);
-  }
+  const bool radioOn = runRadio(nowMs);
   const bool alarmActive = thresholdMonitor_.active() != alarm::kNone;
-  led_.show(selectLedPattern(alarmActive, wifi_.isUp() && serverReachable_), millis());
+  // A radio switched off on purpose is not a lost connection: then the last session decides.
+  const bool reachable = serverReachable_ && (wifi_.isUp() || !radioOn);
+  led_.show(selectLedPattern(alarmActive, reachable), millis());
+  sleepIfIdle(radioOn);
+}
+
+// Returns whether the radio stays on after this pass.
+bool NodeApp::runRadio(uint32_t nowMs) {
+  switch (radio_.step(nowMs)) {
+    case RadioStep::kOff:
+      wifi_.stop();
+      return false;
+    case RadioStep::kTimedOut:
+      Serial.println("[power] not delivered in time; radio off until the next measurement");
+      wifi_.stop();
+      return false;
+    case RadioStep::kStarted:
+      Serial.printf("[power] radio on, %u records to send\n",
+                    static_cast<unsigned>(queue_.size()));
+      // The backoff of the last session has expired while the radio was off.
+      delivery_.retryNow();
+      break;
+    case RadioStep::kOn:
+      break;
+  }
+  if (!wifi_.update(nowMs)) {
+    return true;
+  }
+  timeSync_.update(clock_);
+  syncConfigIfDue(nowMs);
+  deliver(nowMs);
+  if (radio_.sessionActive() && queue_.empty()) {
+    radio_.finishSession();
+    Serial.println("[power] everything delivered, radio off");
+    wifi_.stop();
+    return false;
+  }
+  return true;
+}
+
+void NodeApp::sleepIfIdle(bool radioOn) {
+  const uint32_t nowMs = millis();
+  const SleepConditions conditions{settings_.powerMode, radioOn,
+                                   nowMs - consoleUsedAtMs_ < kConsoleAwakeMs,
+                                   measurementTimer_.remainingMs(nowMs)};
+  const uint32_t sleepMs = plannedSleepMs(conditions);
+  if (sleepMs == 0) {
+    return;
+  }
+  led_.turnOff();  // a pin keeps its level in sleep; a lit LED would waste the saved energy
+  if (lightSleep_.sleep(sleepMs) == WakeCause::kConsole) {
+    consoleUsedAtMs_ = millis();
+    Serial.println("[power] woken by the console; type the command again");
+  }
 }
 
 void NodeApp::loadSettings() {
@@ -102,8 +158,11 @@ void NodeApp::applySettings(uint8_t changed) {
   }
   if (changed & settings_change::kServer) {
     // New credentials deserve an attempt now, not after the backoff of the old ones.
-    delivery_.retryNow();
     configTimer_.expire(millis());
+    sendSoon();
+  }
+  if (changed & settings_change::kPower) {
+    radio_.configure(settings_.powerMode, settings_.batchEvery);
   }
 }
 
@@ -112,6 +171,7 @@ void NodeApp::serveConsole(uint32_t nowMs) {
   if (line == nullptr) {
     return;
   }
+  consoleUsedAtMs_ = nowMs;
   const ConsoleResult result = console_.execute(line, settings_);
   if (result.changed != settings_change::kNone) {
     applySettings(result.changed);
@@ -131,6 +191,7 @@ void NodeApp::perform(ConsoleAction action, uint32_t nowMs) {
       break;
     case ConsoleAction::kSyncConfig:
       configTimer_.expire(nowMs);
+      radio_.requestSession();
       consoleOutput_.write("configuration will be requested when Wi-Fi is up\n");
       break;
     case ConsoleAction::kReboot:
@@ -169,6 +230,14 @@ void NodeApp::printStatus() {
   consoleOutput_.printf("next measure   in %u s\n",
                         static_cast<unsigned>(measurementTimer_.remainingMs(millis()) /
                                               kMsPerSecond));
+  if (settings_.powerMode == PowerMode::kEco) {
+    consoleOutput_.printf("power          eco, %u of %u measurements collected, radio %s\n",
+                          static_cast<unsigned>(radio_.collected()),
+                          static_cast<unsigned>(settings_.batchEvery),
+                          radio_.sessionActive() ? "on" : "off");
+  } else {
+    consoleOutput_.write("power          normal, radio always on\n");
+  }
 }
 
 void NodeApp::measureIfDue(uint32_t nowMs) {
@@ -185,22 +254,29 @@ void NodeApp::measureOnRequest(uint32_t nowMs) {
   Serial.println("[button] measuring out of schedule");
   recordMeasurement();
   // Whoever pressed the button expects to see the reading on the server now.
-  delivery_.retryNow();
+  sendSoon();
 }
 
 void NodeApp::recordMeasurement() {
   Measurement measurement = measure();
   measurement.takenAtUptimeMs = uptimeMs();
   queue_.enqueue(measurement);
+  radio_.onMeasurement();
   logMeasurement(queue_.at(queue_.size() - 1));
   logBuffer(queue_.size(), kBufferCapacity, queue_.droppedCount());
 
   const AlarmChange change = thresholdMonitor_.update(measurement, settings_.thresholds);
   logAlarms(change);
   if (change.raised != alarm::kNone) {
-    // An alarm must reach the agronomist now, not after the backoff of a failed attempt.
-    delivery_.retryNow();
+    // An alarm must reach the agronomist now, not with the next batch.
+    sendSoon();
   }
+}
+
+// Skips both the backoff of a failed attempt and, in eco mode, the wait for a full batch.
+void NodeApp::sendSoon() {
+  delivery_.retryNow();
+  radio_.requestSession();
 }
 
 Measurement NodeApp::measure() {

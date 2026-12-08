@@ -17,6 +17,8 @@ class WifiLink {
   void configure(const char* ssid, const char* password, uint8_t channel);
   // Call often; returns true while the node has an IP address.
   bool update(uint32_t nowMs);
+  // Switches the radio off (eco mode); the next update() switches it on again.
+  void stop();
   bool isUp() const { return up_; }
 
  private:
@@ -29,6 +31,7 @@ class WifiLink {
   RetryBackoff backoff_;
   bool attempting_ = false;
   bool up_ = false;
+  bool radioOff_ = false;
   uint32_t attemptStartMs_ = 0;
   uint32_t retryFromMs_ = 0;
   uint32_t retryDelayMs_ = 0;

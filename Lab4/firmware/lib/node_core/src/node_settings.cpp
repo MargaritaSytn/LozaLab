@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cstring>
 
+#include "batch_codec.h"
 #include "settings_limits.h"
 #include "text.h"
 
@@ -43,6 +44,8 @@ NodeSettings defaultSettings() {
   settings.calibration = kDefaultCalibration;
   settings.thresholds = kDefaultThresholds;
   settings.configVersion = 0;
+  settings.powerMode = PowerMode::kNormal;
+  settings.batchEvery = kDefaultBatchEvery;
   return settings;
 }
 
@@ -54,6 +57,10 @@ bool isValid(const LocalThresholds& thresholds) {
 }
 
 bool isValidChannel(uint32_t channel) { return channel <= kMaxWifiChannel; }
+
+bool isValidBatchEvery(uint32_t measurements) {
+  return measurements >= 1 && measurements <= kMaxBatchSize;
+}
 
 bool isValidWifiPassword(const char* password) {
   const std::size_t length = std::strlen(password);

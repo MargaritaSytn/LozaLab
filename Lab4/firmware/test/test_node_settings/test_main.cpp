@@ -16,6 +16,16 @@ void test_defaults() {
   TEST_ASSERT_TRUE(loza::isValid(settings.thresholds));
 }
 
+void test_power_defaults_and_batch_limits() {
+  const loza::NodeSettings settings = loza::defaultSettings();
+  TEST_ASSERT_TRUE(settings.powerMode == loza::PowerMode::kNormal);
+  TEST_ASSERT_EQUAL_UINT32(loza::kDefaultBatchEvery, settings.batchEvery);
+  TEST_ASSERT_FALSE(loza::isValidBatchEvery(0));
+  TEST_ASSERT_TRUE(loza::isValidBatchEvery(1));
+  TEST_ASSERT_TRUE(loza::isValidBatchEvery(100));
+  TEST_ASSERT_FALSE(loza::isValidBatchEvery(101));  // more than one server batch
+}
+
 void test_interval_limits_match_server() {
   TEST_ASSERT_FALSE(loza::isValidInterval(9));
   TEST_ASSERT_TRUE(loza::isValidInterval(10));
@@ -63,6 +73,7 @@ void test_device_key() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_defaults);
+  RUN_TEST(test_power_defaults_and_batch_limits);
   RUN_TEST(test_interval_limits_match_server);
   RUN_TEST(test_thresholds);
   RUN_TEST(test_wifi_values);

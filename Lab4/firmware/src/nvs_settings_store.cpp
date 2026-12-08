@@ -9,7 +9,7 @@ constexpr char kSettingsKey[] = "settings";
 constexpr char kLayoutKey[] = "layout";
 // Raise when NodeSettings changes: a blob of an older firmware is then ignored
 // and the node starts from its factory settings instead of reading garbage.
-constexpr uint32_t kLayoutVersion = 1;
+constexpr uint32_t kLayoutVersion = 2;  // 2: power mode and batch size
 constexpr uint32_t kNoLayout = 0;
 
 }  // namespace

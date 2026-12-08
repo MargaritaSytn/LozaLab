@@ -98,6 +98,26 @@ bool setThresholds(char* value, NodeSettings& settings) {
   return true;
 }
 
+bool setPowerMode(char* value, NodeSettings& settings) {
+  if (std::strcmp(value, "normal") == 0) {
+    settings.powerMode = PowerMode::kNormal;
+  } else if (std::strcmp(value, "eco") == 0) {
+    settings.powerMode = PowerMode::kEco;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+bool setBatchEvery(char* value, NodeSettings& settings) {
+  uint32_t measurements = 0;
+  if (!parseUint(value, measurements) || !isValidBatchEvery(measurements)) {
+    return false;
+  }
+  settings.batchEvery = measurements;
+  return true;
+}
+
 constexpr SettingDefinition kSettings[] = {
     {"wifi.ssid", "<network name>", setSsid, settings_change::kWifi},
     {"wifi.password", "[password, empty for an open network]", setWifiPassword,
@@ -111,6 +131,9 @@ constexpr SettingDefinition kSettings[] = {
      settings_change::kCalibration},
     {"thresholds", "<frost_c> <heat_c> <soil_low_pct>", setThresholds,
      settings_change::kThresholds},
+    {"power", "<normal|eco>", setPowerMode, settings_change::kPower},
+    {"batch", "<1-100 measurements per transmission in eco mode>", setBatchEvery,
+     settings_change::kPower},
 };
 
 const SettingDefinition* findSetting(const char* name) {
@@ -197,6 +220,9 @@ void CommandConsole::show(const NodeSettings& settings) {
   out_.printf("thresholds     frost %.1f C, heat %.1f C, soil low %.1f %%\n",
               settings.thresholds.frostC, settings.thresholds.heatC,
               settings.thresholds.soilLowPct);
+  out_.printf("power          %s, eco sends every %u measurements\n",
+              settings.powerMode == PowerMode::kEco ? "eco" : "normal",
+              static_cast<unsigned>(settings.batchEvery));
   out_.printf("config         version %u from the server\n",
               static_cast<unsigned>(settings.configVersion));
 }

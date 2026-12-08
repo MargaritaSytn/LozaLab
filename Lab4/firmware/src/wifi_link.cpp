@@ -21,8 +21,24 @@ void WifiLink::configure(const char* ssid, const char* password, uint8_t channel
   WiFi.setAutoReconnect(false);
   // Leaves the old network, if any, so the next update() connects with the new values.
   WiFi.disconnect();
+  radioOff_ = false;
   attempting_ = false;
   retryDelayMs_ = 0;
+}
+
+void WifiLink::stop() {
+  if (radioOff_) {
+    return;
+  }
+  WiFi.disconnect(/*wifioff=*/true);
+  WiFi.mode(WIFI_OFF);
+  radioOff_ = true;
+  attempting_ = false;
+  up_ = false;
+  // Each session starts with a fresh attempt, not with the delay of the last one.
+  backoff_.reset();
+  retryDelayMs_ = 0;
+  Serial.println("[wifi] radio off");
 }
 
 bool WifiLink::update(uint32_t nowMs) {
@@ -50,6 +66,10 @@ bool WifiLink::update(uint32_t nowMs) {
 void WifiLink::startAttempt(uint32_t nowMs) {
   attempting_ = true;
   attemptStartMs_ = nowMs;
+  if (radioOff_) {
+    WiFi.mode(WIFI_STA);
+    radioOff_ = false;
+  }
   WiFi.disconnect();
   // A known channel skips the scan of all channels and saves several seconds of radio time.
   WiFi.begin(ssid_, password_, channel_);
