@@ -49,6 +49,46 @@ cd Lab5\deploy
 docker compose exec api python -m scripts.seed_demo
 ```
 
+## Перенесення даних із попереднього сервера
+
+Дані сервера лабораторної роботи № 3 (користувачі, вузли з їхніми ключами, вимірювання,
+події, завдання) переносяться дампом PostgreSQL. Сервіси, що пишуть у базу, на цей час
+зупиняються:
+
+```powershell
+docker compose stop api worker proxy
+docker exec lab3-db-1 pg_dump -U vcms -d vcms -Fc -f /tmp/vcms.dump
+docker cp lab3-db-1:/tmp/vcms.dump vcms.dump
+docker cp vcms.dump lozalab-db-1:/tmp/vcms.dump
+docker exec lozalab-db-1 pg_restore -U vcms -d vcms --clean --if-exists --no-owner /tmp/vcms.dump
+docker compose up --detach --wait
+Remove-Item vcms.dump
+```
+
+Фотографії лежать у томі `media` і, якщо вони є, копіюються так само через `docker cp`.
+Відновлення через `POST /api/v1/admin/backups/{name}:restore` для цього не підходить: якщо
+адміністратора, який виконує відновлення, немає в архіві, сервер повертає помилку 500.
+У межах одного розгортання резервне копіювання й відновлення працюють.
+
+## IoT-клієнт через HTTPS
+
+Прошивка лабораторної роботи № 4 підтримує HTTPS із перевіркою сертифіката. У локальному
+файлі `Lab4/firmware/include/provisioning.h` (його немає в репозиторії) задаються:
+
+- `kServerUrl` — `https://host.wokwi.internal:8443`: шлюз Wokwi перенаправляє
+  `host.wokwi.internal` на цей комп'ютер, а сертифікат сервера містить це ім'я;
+- `kServerCaPem` — вміст `Lab5/deploy/pki/ca.crt` у вигляді рядка
+  `R"PEM(-----BEGIN CERTIFICATE----- … -----END CERTIFICATE-----)PEM"`.
+
+Після цього прошивку збирають (`pio run -e esp32dev` у `Lab4/firmware`) і запускають
+симуляцію `Wokwi: Start Simulator`. Ключ пристрою не змінюється: він переноситься разом із
+базою даних. Що вузол дістався саме до цього розгортання, видно з бази даних: порт API не
+опублікований, тому нові записи вузла можуть прийти лише через HTTPS-проксі.
+
+```powershell
+docker compose exec db psql -U vcms -d vcms -c "select serial_number, last_seq_no, last_seen_at from sensor_nodes"
+```
+
 ## Перевірка
 
 `check.py` перевіряє розгорнуту систему ззовні, як її бачать браузер і сенсорний вузол
