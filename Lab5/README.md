@@ -49,6 +49,31 @@ cd Lab5\deploy
 docker compose exec api python -m scripts.seed_demo
 ```
 
+## Перевірка
+
+`check.py` перевіряє розгорнуту систему ззовні, як її бачать браузер і сенсорний вузол
+(лише стандартна бібліотека Python):
+
+```powershell
+python check.py
+```
+
+| Перевірка | Що означає PASS |
+|---|---|
+| TLS certificate | сертифікат довірений, містить імена `localhost` і `host.wokwi.internal` |
+| TLS 1.2 for the node | працює TLS 1.2, який використовує ESP32 |
+| TLS 1.1 refused | застарілу версію сервер відхиляє |
+| HTTP redirected to HTTPS | `http://…:8080` перенаправляється на `https://…:8443` |
+| health through the proxy | API й база даних працюють через проксі |
+| security headers | є HSTS, `nosniff`, `X-Frame-Options`; версія nginx не розкривається |
+| database not published | контейнер бази не публікує порт |
+| login and data access | вхід демонстраційного користувача й читання даних |
+| device key required | пакет вимірювань без ключа пристрою відхиляється (401) |
+| login rate limit | серія неправильних входів отримує 429 |
+
+Остання перевірка навмисно перевищує ліміт входів, тому наступну хвилину вхід з цього
+комп'ютера відхиляється.
+
 ## Керування
 
 | Дія | Команда (у теці `Lab5\deploy`) |
