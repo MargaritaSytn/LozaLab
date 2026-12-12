@@ -1,0 +1,14 @@
+# The image needs only the application code: local secrets, the development
+# environment, tests and stored data stay on the developer's computer.
+.env
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+tests
+media
+backups
+.gitignore
+Dockerfile
+docker-compose.yml
+requirements-dev.txt

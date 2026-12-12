@@ -1,0 +1,105 @@
+# Deployment of the LozaLab server part: PostgreSQL, the API and the background
+# processing built from the code of Lab3, and nginx as the only entry point with
+# HTTPS. Secrets come from the local .env file (see .env.example); start with
+# deploy.ps1, which creates it.
+name: lozalab
+
+x-api-image: &api-image
+  build:
+    context: ../../Lab3
+    # The production image is described here, so Lab3 stays unchanged.
+    dockerfile: ../Lab5/deploy/api.Dockerfile
+  image: lozalab-api
+
+x-api-environment: &api-environment
+  VCMS_DATABASE_URL: postgresql+psycopg://vcms:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/vcms
+  VCMS_JWT_SECRET: ${VCMS_JWT_SECRET:?set VCMS_JWT_SECRET in .env}
+  VCMS_MEDIA_ROOT: /srv/media
+  VCMS_BACKUP_ROOT: /srv/backups
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: vcms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: vcms
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No published port: only the API on the internal network reaches the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vcms -d vcms"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *api-image
+    environment: *api-environment
+    volumes:
+      - media:/srv/media
+      - backups:/srv/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    <<: *api-image
+    command: ["python", "-m", "scripts.worker"]
+    environment: *api-environment
+    volumes:
+      - media:/srv/media
+      - backups:/srv/backups
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  certs:
+    image: alpine/openssl:3.5.4
+    entrypoint: ["/bin/sh", "/scripts/make-certs.sh", "--watch"]
+    volumes:
+      - ./certs:/scripts:ro
+      - ./pki:/pki
+    healthcheck:
+      test: ["CMD", "test", "-s", "/pki/server.crt"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.27-alpine
+    # nginx reads certificates only at start or reload; the reload every six
+    # hours picks up a certificate renewed by the certs service.
+    command: ["/bin/sh", "-c",
+              "while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'"]
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./pki:/pki:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      certs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--no-check-certificate",
+             "https://127.0.0.1/api/v1/health"]
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:
+  backups:

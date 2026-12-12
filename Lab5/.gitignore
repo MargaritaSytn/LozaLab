@@ -1,0 +1,4 @@
+deploy/.env
+# Generated keys and certificates, including the private key of the local authority.
+deploy/pki/
+__pycache__/
